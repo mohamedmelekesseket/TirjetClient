@@ -52,15 +52,15 @@ const artisanNav: NavItem[] = [
 const adminNav: NavItem[] = [
   { label: 'Tableau de bord', href: '/dashboard/admin', icon: LayoutDashboard },
   { label: 'Artisans', href: '/dashboard/admin/artisans', icon: Palette },
-  { label: 'Formations', href: '/dashboard/admin/formationFromulaire', icon: GraduationCap },
+  { label: 'Utilisateurs', href: '/dashboard/admin/users', icon: Users },
   { label: 'Produits', href: '/dashboard/admin/products', icon: Package },
   { label: 'Commandes', href: '/dashboard/admin/orders', icon: ShoppingBag },
   { label: 'Catégories', href: '/dashboard/admin/categories', icon: Tags },
-  { label: 'Utilisateurs', href: '/dashboard/admin/users', icon: Users },
   { label: 'Statistiques', href: '/dashboard/admin/stats', icon: BarChart3 },
+  { label: 'Formations', href: '/dashboard/admin/formationFromulaire', icon: GraduationCap },
   { label: "Maisons d'Hôtes", href: '/dashboard/admin/maisonsdhotes', icon: Home },
   { label: 'Culture Amazigh', href: '/dashboard/admin/cultureamazigh', icon: Landmark },
-  { label: 'Excursions', href: '/dashboard/admin/excursions', icon: Compass },
+  // { label: 'Excursions', href: '/dashboard/admin/excursions', icon: Compass },
 ];
 
 export default function Navbar({ title, role }: { title: string; role: Role }) {

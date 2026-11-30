@@ -76,7 +76,7 @@ function DeleteUserModal({
             onClick={onClose}
             disabled={loading}
             style={{
-              padding: "9px 20px", borderRadius: 8, border: "1px solid #e2e8f0",
+              padding: "9px 20px", borderRadius: 8, border: "1px solid #083e85",color:"black",
               background: "#f8fafc", cursor: "pointer", fontWeight: 600, fontSize: "0.875rem",
             }}
           >
@@ -603,7 +603,7 @@ export default function AdminUsersPage() {
                 {Math.min(page * ITEMS_PER_PAGE, filtered.length)} sur {filtered.length}
               </span>
               <div style={{ display: "flex", gap: 6 }}>
-                <button className="icon-btn" style={{ fontSize: "0.82rem" }} disabled={page === 1} onClick={() => setPage((p) => p - 1)}>←</button>
+                <button className="icon-btn" style={{ fontSize: "0.82rem" ,color:"black",border:" 2px solid black"}} disabled={page === 1} onClick={() => setPage((p) => p - 1)}>←</button>
                 {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map((p) => (
                   <button key={p} className="icon-btn" style={{
                     background: page === p ? "#0234AB" : "white",
@@ -612,7 +612,7 @@ export default function AdminUsersPage() {
                     fontSize: "0.82rem", fontWeight: page === p ? 700 : 400,
                   }} onClick={() => setPage(p)}>{p}</button>
                 ))}
-                <button className="icon-btn" style={{ fontSize: "0.82rem" }} disabled={page === totalPages} onClick={() => setPage((p) => p + 1)}>→</button>
+                <button className="icon-btn" style={{ fontSize: "0.82rem", border:" 2px solid black",color:"black"}} disabled={page === totalPages} onClick={() => setPage((p) => p + 1)}>→</button>
               </div>
             </div>
           </>

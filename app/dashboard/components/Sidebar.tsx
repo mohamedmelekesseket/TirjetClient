@@ -1,29 +1,43 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import type { LucideIcon } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Package,
+  ShoppingBag,
+  User,
+  Palette,
+  GraduationCap,
+  Tags,
+  BarChart3,
+  Home,
+  Landmark,
+  Compass,
+} from 'lucide-react';
 
-interface NavItem { label: string; href: string; icon: string; }
+interface NavItem { label: string; href: string; icon: LucideIcon; }
 
 const artisanNav: NavItem[] = [
-  { label: 'Tableau de bord', href: '/dashboard/artisan', icon: '◉' },
-  { label: 'Mes Produits', href: '/dashboard/artisan/products', icon: '◉' },
-  { label: 'Commandes', href: '/dashboard/artisan/orders', icon: '◉' },
-  { label: 'Mon Profil', href: '/dashboard/artisan/profile', icon: '◉' },
+  { label: 'Tableau de bord', href: '/dashboard/artisan', icon: LayoutDashboard },
+  { label: 'Mes Produits', href: '/dashboard/artisan/products', icon: Package },
+  { label: 'Commandes', href: '/dashboard/artisan/orders', icon: ShoppingBag },
+  { label: 'Mon Profil', href: '/dashboard/artisan/profile', icon: User },
 ];
 
 
 const adminNav: NavItem[] = [
-  { label: 'Tableau de bord',href: '/dashboard/admin',           icon: '◉' },
-  { label: 'Artisans',href: '/dashboard/admin/artisans',  icon: '◉' },
-  { label: 'formationFromulaire',href: '/dashboard/admin/formationFromulaire',  icon: '◉' },
-  { label: 'Produits',href: '/dashboard/admin/products',  icon: '◉' },
-  { label: 'Orders',href: '/dashboard/admin/orders',     icon: '◉' },
-  { label: 'categories',href: '/dashboard/admin/categories ',  icon: '◉' },
-  { label: 'Utilisateurs',href: '/dashboard/admin/users',     icon: '◉' },
-  { label: 'Statistiques',href: '/dashboard/admin/stats',     icon: '◉' },
-  { label: "Maisons d'Hôtes",href: '/dashboard/admin/maisonsdhotes',     icon: '◉' },
-  { label: "Culture Amazigh",href: '/dashboard/admin/cultureamazigh',     icon: '◉' },
-  // { label: 'Excursions',href: '/dashboard/admin/excursions',     icon: '◉' },
+  { label: 'Tableau de bord', href: '/dashboard/admin', icon: LayoutDashboard },
+  { label: 'Artisans', href: '/dashboard/admin/artisans', icon: Palette },
+  { label: 'Utilisateurs', href: '/dashboard/admin/users', icon: User },
+  { label: 'Produits', href: '/dashboard/admin/products', icon: Package },
+  { label: 'Commandes', href: '/dashboard/admin/orders', icon: ShoppingBag },
+  { label: 'Catégories', href: '/dashboard/admin/categories', icon: Tags },
+  { label: 'Formations', href: '/dashboard/admin/formationFromulaire', icon: GraduationCap },
+  { label: 'Statistiques', href: '/dashboard/admin/stats', icon: BarChart3 },
+  { label: "Maisons d'Hôtes", href: '/dashboard/admin/maisonsdhotes', icon: Home },
+  { label: 'Culture Amazigh', href: '/dashboard/admin/cultureamazigh', icon: Landmark },
+  // { label: 'Excursions', href: '/dashboard/admin/excursions', icon: Compass },
 ];
 
 export default function Sidebar({ role }: { role: 'artisan' | 'admin' }) {
@@ -51,13 +65,14 @@ export default function Sidebar({ role }: { role: 'artisan' | 'admin' }) {
           const isActive =
             pathname === item.href ||
             (item.href !== `/dashboard/${role}` && pathname.startsWith(item.href));
+          const Icon = item.icon;
           return (
             <Link
               key={item.href}
               href={item.href}
               className={`sidebar-nav-item${isActive ? ' active' : ''}`}
             >
-              <span className="sidebar-nav-icon">{item.icon}</span>
+              <span className="sidebar-nav-icon"><Icon size={18} /></span>
               <span className="sidebar-nav-label">{item.label}</span>
               {isActive && <span className="sidebar-nav-indicator" />}
             </Link>
