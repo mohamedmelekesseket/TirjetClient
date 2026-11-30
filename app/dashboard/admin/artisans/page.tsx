@@ -386,10 +386,12 @@ const fetchArtisans = async () => {
   setLoading(true);
   setError(null);
   try {
-    const res = await fetch(`${API}/api/artisans`, { headers: getHeaders() });
+    const query = search ? `?search=${encodeURIComponent(search)}` : "";
+    const res = await fetch(`${API}/api/artisans${query}`, { headers: getHeaders() });
     if (res.status === 401) throw new Error("Non autorisé — session expirée ?");
     if (!res.ok) throw new Error("Erreur lors du chargement des artisans");
     const data = await res.json();
+    console.log("Artisans API response:", data);
     const sorted = (data.artisans || data.data || []).sort((a: Artisan, b: Artisan) => {
       if (a.rank == null && b.rank == null) return 0;
       if (a.rank == null) return 1;  // unranked go to bottom
@@ -398,6 +400,7 @@ const fetchArtisans = async () => {
     });
     setArtisans(sorted);
   } catch (err: any) {
+    console.error("Artisans fetch error:", err);
     setError(err.message);
   } finally {
     setLoading(false);
@@ -406,7 +409,7 @@ const fetchArtisans = async () => {
 
   useEffect(() => {
     if (apiToken) fetchArtisans();
-  }, [apiToken]);
+  }, [apiToken, search]);
 
   const handleApprove = async (artisanId: string) => {
     setActionLoading(artisanId + "-approve");
@@ -500,10 +503,7 @@ const fetchArtisans = async () => {
       (activeTab === "Actif" && label === "Actif") ||
       (activeTab === "En attente" && label === "En attente") ||
       (activeTab === "Suspendu" && label === "Suspendu");
-    const matchSearch =
-      (a.user?.name || "").toLowerCase().includes(search.toLowerCase()) ||
-      (a.region || "").toLowerCase().includes(search.toLowerCase());
-    return matchTab && matchSearch;
+    return matchTab;
   });
 
   const counts = {

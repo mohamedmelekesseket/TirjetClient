@@ -357,6 +357,7 @@ export default function AdminUsersPage() {
       (activeTab === "Admins"    && u.role === "admin") ||
       (activeTab === "Suspendus" && u.status === "blocked");
     const matchSearch =
+      !search ||
       u.name.toLowerCase().includes(search.toLowerCase()) ||
       u.email.toLowerCase().includes(search.toLowerCase());
     return matchTab && matchSearch;
