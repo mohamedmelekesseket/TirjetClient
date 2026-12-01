@@ -96,9 +96,34 @@ export default function Navbar({ title, role }: { title: string; role: Role }) {
     };
 
     fetchNotifications();
-    // Poll every 30 seconds for new notifications
-    const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
+    // Poll every 60 seconds for new notifications (reduced from 30s to save API calls)
+    let interval: NodeJS.Timeout;
+    
+    const startPolling = () => {
+      stopPolling(); // Clear any existing interval first
+      interval = setInterval(fetchNotifications, 60000);
+    };
+    
+    const stopPolling = () => {
+      if (interval) clearInterval(interval);
+    };
+    
+    // Pause polling when tab is hidden
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopPolling();
+      } else {
+        fetchNotifications(); // Fetch immediately when tab becomes visible
+        startPolling();
+      }
+    };
+    
+    startPolling();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      stopPolling();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [API, apiToken]);
 
   // Mark notification as read
