@@ -42,7 +42,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: 'Content-Security-Policy-Report-Only',
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.vercel-analytics.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data: https://res.cloudinary.com https://*.cloudinary.com https://img.youtube.com; frame-src 'self' https://www.youtube.com https://player.vimeo.com; connect-src 'self' https://api.cloudinary.com https://accounts.google.com https://www.facebook.com https://*.tirjet.com; font-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com;",
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.vercel-analytics.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data: https://res.cloudinary.com https://*.cloudinary.com https://img.youtube.com https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://player.vimeo.com; connect-src 'self' https://api.cloudinary.com https://accounts.google.com https://www.facebook.com https://*.tirjet.com http://localhost:5000; font-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report;",
           },
         ],
       },
