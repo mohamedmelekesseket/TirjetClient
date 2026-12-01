@@ -1,4 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=Sora:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Lora:ital,wght@0,400;0,500;1,400&family=Noto+Sans+Tifinagh&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Karla:wght@300;400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap");
 
 @theme inline {
   --color-background: var(--background);
@@ -5156,7 +5158,6 @@ background-size: 250px 250px;
 }/* Fonts used in the reference design.
    (If you already load them with next/font, delete this line and point
    --ah / --ab below to your CSS variables.) */
-@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Karla:wght@300;400;500;600&display=swap");
 
 /* ----------------------------------------------------------- */
 /* ── artisans-page ── */
@@ -7549,7 +7550,6 @@ img { display: block; max-width: 100%; }
    Palette: cream #FBF6EE · ink #1A0F0A · terracotta #BE4A1D · gold #D39A3F
    Fonts:   Fraunces (display) + Manrope (body)
 ══════════════════════════════════════════════════════════════════════════ */
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap");
 
 .pd-root {
   --pd-bg: #fbf6ee;
@@ -10221,6 +10221,207 @@ tbody td {
   color: #0A0F2C;
 }
 
+.order-stat-mini-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.order-stat-mini-subtitle {
+  font-size: 0.85rem;
+  color: #8B9AB5;
+  margin-top: 4px;
+}
+
+.order-stat-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.quick-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.quick-action-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: #F8FAFC;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #0A0F2C;
+  transition: all 0.2s;
+}
+
+.quick-action-card:hover {
+  background: #F1F5F9;
+  transform: translateY(-2px);
+}
+
+.quick-action-icon {
+  flex-shrink: 0;
+}
+
+.quick-action-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.quick-action-subtitle {
+  font-size: 0.8rem;
+  color: #6B7280;
+}
+
+.filter-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-tab {
+  padding: 8px 16px;
+  background: #F3F4F6;
+  color: #6B7280;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.filter-tab:hover {
+  background: #E5E7EB;
+}
+
+.filter-tab.active {
+  background: #0234AB;
+  color: white;
+}
+
+.filter-tab.active.critical {
+  background: #DC2626;
+}
+
+.filter-tab.active.warning {
+  background: #F59E0B;
+}
+
+.filter-tab.active.info {
+  background: #3B82F6;
+}
+
+.alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.alert-item {
+  padding: 16px;
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  animation: fadeInUp 0.5s ease both;
+}
+
+.alert-content {
+  flex: 1;
+}
+
+.alert-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.alert-severity-badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: white;
+}
+
+.alert-type {
+  font-size: 0.85rem;
+  color: #6B7280;
+  font-weight: 500;
+}
+
+.alert-artisan {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.alert-message {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #374151;
+}
+
+.rank-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.pagination-info {
+  display: flex;
+  align-items: center;
+  font-size: 0.9rem;
+  color: #6B7280;
+}
+
+.btn.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.product-thumbnail {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: #0234AB;
+  flex-shrink: 0;
+}
+
+.growth-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 .order-status-dot {
   width: 8px; height: 8px;
   border-radius: 50%;
@@ -10533,16 +10734,17 @@ tbody td {
    ADMIN USERS
 ============================================================ */
 .user-row-avatar {
-  width: 34px; height: 34px;
-  border-radius: 10px;
+  width: 40px; height: 40px;
+  border-radius: 50%;
   background: linear-gradient(135deg, #0234AB, #1a4fd4);
   color: white;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .user-cell { display: flex; align-items: center; gap: 10px; }
@@ -18377,6 +18579,18 @@ aside {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+@media (max-width: 768px) {
+  .order-stat-mini-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .order-stat-mini-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 

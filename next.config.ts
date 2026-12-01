@@ -23,6 +23,31 @@ const nextConfig: NextConfig = {
     }
     return config;
   },
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'Referrer-Policy',
+            value: 'strict-origin-when-cross-origin',
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN',
+          },
+          {
+            key: 'Content-Security-Policy-Report-Only',
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.vercel-analytics.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data: https://res.cloudinary.com https://*.cloudinary.com https://img.youtube.com; frame-src 'self' https://www.youtube.com https://player.vimeo.com; connect-src 'self' https://api.cloudinary.com https://accounts.google.com https://www.facebook.com https://*.tirjet.com; font-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com;",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

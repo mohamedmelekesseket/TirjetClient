@@ -528,7 +528,7 @@ function OrdersTab({
 
   return (
     <div className="orders-tab">
-      <style dangerouslySetInnerHTML={{ __html: ORDERS_CSS }} />
+      <style>{ORDERS_CSS}</style>
 
 
       <div className="orders-filters">

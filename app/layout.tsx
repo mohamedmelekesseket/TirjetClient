@@ -4,6 +4,7 @@ import PageTransition from "@/components/PageTransition";
 import Providers from "@/components/Providers";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import AppToaster from "@/components/AppToaster";
+import AnalyticsTracker from "@/components/AnalyticsTracker";
 import { fontDisplay, fontSans } from "@/lib/font";
 import { Analytics } from '@vercel/analytics/react';
 
@@ -25,6 +26,7 @@ export default function RootLayout({
   return (
     <html
       lang="fr"
+      data-scroll-behavior="smooth"
       className={`site-root ${fontSans.variable} ${fontDisplay.variable}`}
     >
       <body
@@ -41,6 +43,7 @@ export default function RootLayout({
         </Providers>
 
         <Analytics />
+        <AnalyticsTracker />
       </body>
     </html>
   );
