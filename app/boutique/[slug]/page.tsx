@@ -825,7 +825,7 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
     closeDelete();
     window.scrollTo({ top: 0, behavior: "smooth" });
     // Update URL without full page navigation
-    router.replace(`/boutique/${productSlug}`, undefined, { scroll: false });
+    router.replace(`/boutique/${productSlug}`);
   }
 
   async function handleCart() {
