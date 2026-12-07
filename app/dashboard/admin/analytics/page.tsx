@@ -307,9 +307,9 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Most Visited Pages */}
-      <div className="card anim-fade-up anim-d4">
+      <div className="card anim-fade-up anim-d4" style={{backgroundColor:"#232C47"}}>
         <div className="card-header">
-          <h2 className="card-title">Pages les Plus Visitées</h2>
+          <h2 className="card-title" style={{color:"white"}}>Pages les Plus Visitées</h2>
           <span className="badge badge-warning">Top 10</span>
         </div>
         <div className="card-body">
@@ -333,7 +333,7 @@ export default function AnalyticsPage() {
                     }}>
                       {i + 1}
                     </span>
-                    <span style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0A0F2C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.875rem', fontWeight: 600, color: '#f6f6f8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {page.path}
                     </span>
                   </div>

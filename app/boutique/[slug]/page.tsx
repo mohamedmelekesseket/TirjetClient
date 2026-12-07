@@ -824,6 +824,8 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
     setSubmitError(null);
     closeDelete();
     window.scrollTo({ top: 0, behavior: "smooth" });
+    // Update URL without full page navigation
+    router.replace(`/boutique/${productSlug}`, undefined, { scroll: false });
   }
 
   async function handleCart() {
@@ -997,7 +999,7 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
         {/* Main */}
         <section className="pd-main">
 
-          <Gallery key={product._id} images={product.images} />
+          <Gallery key={product._id} images={product.images || []} />
 
           <aside className="pd-main__side">
 
