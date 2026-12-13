@@ -73,11 +73,6 @@ async function refreshApiToken(
   return null;
 }
 
-console.log('GOOGLE_CLIENT_ID:', process.env.GOOGLE_CLIENT_ID);
-console.log('GOOGLE_CLIENT_SECRET:', process.env.GOOGLE_CLIENT_SECRET ? 'SET' : 'NOT SET');
-console.log('NEXTAUTH_URL:', process.env.NEXTAUTH_URL);
-console.log('NEXTAUTH_SECRET:', process.env.NEXTAUTH_SECRET ? 'SET' : 'NOT SET');
-
 export const authOptions: NextAuthOptions = {
   providers: [
     GoogleProvider({
@@ -97,7 +92,7 @@ export const authOptions: NextAuthOptions = {
   ],
   pages: { signIn: "/connexion" },
   session: { strategy: "jwt" },
-  debug: true,
+  debug: process.env.NODE_ENV !== "production",
   callbacks: {
     async jwt({ token, account, trigger, session }) {
       // ── Mise à jour manuelle (session.update()) ──
@@ -130,14 +125,6 @@ export const authOptions: NextAuthOptions = {
           (token as any).apiToken = data.token;
           (token as any).apiUser  = data.user;
         }
-        return token;
-      }
-
-      // ── Mise à jour manuelle (session.update()) ──
-      if (trigger === "update" && session) {
-        const s = session as { apiToken?: string; apiUser?: unknown };
-        if (s.apiToken) (token as any).apiToken = s.apiToken;
-        if (s.apiUser)  (token as any).apiUser  = s.apiUser;
         return token;
       }
 
