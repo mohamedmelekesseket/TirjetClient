@@ -10832,9 +10832,6 @@ tbody td {
   .navbar-search-input { width: 160px; }
   .navbar-search-input:focus { width: 190px; }
 
-  .sidebar { width: 220px; }
-  .dashboard-main { margin-left: 220px; }
-
   .products-grid { grid-template-columns: 1fr; }
   .admin-grid { grid-template-columns: 1fr; }
   .admin-quick-nav { grid-template-columns: 1fr; }
