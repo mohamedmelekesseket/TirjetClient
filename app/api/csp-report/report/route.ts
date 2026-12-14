@@ -19,7 +19,9 @@ class StreamTimeoutError extends Error {
 }
 
 function getApiUrl(): string {
-  const isDev = process.env.NODE_ENV !== "production";
+  // Fail closed: only an explicit development environment gets the
+  // relaxed rules. Unset/staging/preview envs are treated as production.
+  const isDev = process.env.NODE_ENV === "development";
   
   // In production, require API_URL explicitly (no NEXT_PUBLIC_API_URL fallback)
   if (!isDev) {
@@ -75,7 +77,7 @@ function validateBackendUrl(apiUrl: string, requireHttps: boolean): string {
 }
 
 function getInternalApiKey(): string | null {
-  const isDev = process.env.NODE_ENV !== "production";
+  const isDev = process.env.NODE_ENV === "development";
   const internalKey = process.env.INTERNAL_API_KEY;
   
   // In production, INTERNAL_API_KEY is required
@@ -243,11 +245,14 @@ export async function POST(request: Request) {
       redirect: "error", // Prevent automatic redirects
     });
 
-    // Forward the backend response status and body
-    const responseData = await response.text();
-    
+    // Forward the backend response status and body.
+    // Null-body statuses (204, 304) forbid a response body — the Response
+    // constructor throws if given one, so pass null explicitly.
+    const status = response.status;
+    const responseData = status === 204 || status === 304 ? null : await response.text();
+
     return new NextResponse(responseData, {
-      status: response.status,
+      status,
       headers: {
         "Content-Type": response.headers.get("content-type") || "application/json",
       },
