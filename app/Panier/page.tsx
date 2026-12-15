@@ -560,59 +560,53 @@ function OrdersTab({
 
           {/* Most viewed products */}
           {!filter && mostViewed.length > 0 && (
-            <div style={{ marginTop: "3rem", width: "100%" }}>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "1.5rem", textAlign: "center" }}>
+            <section className="cart-recommendations">
+              <h3 className="cart-recommendations__heading">
                 Tu pourrais aimer aussi
               </h3>
-              <div className="cat__grid cart-mobile-grid">
+              <div className="cart-recommendations__grid">
                 {mostViewed.map((product, i) => (
                   <motion.article
                     key={product._id}
-                    className="cat__card"
+                    className="cart-recommendations__card"
                     onClick={() => window.location.href = `/boutique/${product.slug || product._id}`}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.4, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] as any }}
                   >
-                    <div className="cat__card-img">
+                    <div className="cart-recommendations__image">
                       {product.images?.[0] ? (
                         <img src={product.images[0]} alt={product.title} />
                       ) : (
-                        <div className="cat__card-placeholder"><Package size={28} /></div>
-                      )}
-
-                      {product.subcategoryL2?.name && (
-                        <span className="cat__card-badge">{product.subcategoryL2.name}</span>
+                        <div className="cart-recommendations__placeholder"><Package size={28} /></div>
                       )}
 
                       <button
-                        className="cat__card-wish"
+                        className="cart-recommendations__action"
                         onClick={(e) => { e.stopPropagation(); /* toggleWish(product._id) */ }}>
                         <Heart size={16} fill="none" stroke="currentColor" />
                       </button>
                       <button
-                        className="cat__card-bag"
+                        className="cart-recommendations__action"
                         onClick={(e) => { e.stopPropagation(); handleAddToCart(product); }}
                         aria-label="Ajouter au panier">
                         <ShoppingBag size={15} />
                       </button>
                     </div>
 
-                    <div className="cat__card-body">
-                      <h3 className="cat__card-title">{product.title}</h3>
-                      <div className="cat__card-trail">
+                    <div className="cart-recommendations__body">
+                      <div className="cart-recommendations__category">
                         {[product.subcategoryL2?.name, product.subcategoryL3?.name].filter(Boolean).join(" • ")}
                       </div>
-                      <div className="cat__card-foot">
-                        <span className="cat__card-price">
-                          <ProductPrice price={product.price} solde={product.solde} />
-                        </span>
-                      </div>
+                      <h3 className="cart-recommendations__product-title">{product.title}</h3>
+                      <span className="cart-recommendations__price">
+                        <ProductPrice price={product.price} solde={product.solde} />
+                      </span>
                     </div>
                   </motion.article>
                 ))}
               </div>
-            </div>
+            </section>
           )}
         </motion.div>
 
@@ -749,8 +743,8 @@ export default function PanierPage() {
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       >
         <div>
-          <h1 className="cart-header__title">Mon Espace</h1>
           <p className="cart-header__count">Gérez vos achats et commandes</p>
+          <h1 className="cart-header__title">Mon espace</h1>
         </div>
         <Link href="/boutique" className="cart-continue-link">← Continuer les achats</Link>
       </motion.div>
@@ -784,7 +778,7 @@ export default function PanierPage() {
       <AnimatePresence mode="wait">
 
         {tab === "cart" ? (
-          <motion.div key="cart"
+          <motion.div key="cart" className="cart-tab-panel"
             initial={{ opacity: 0, x: -18 }} animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 18 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
@@ -797,69 +791,64 @@ export default function PanierPage() {
 
             /* Empty */
             ) : isEmpty ? (
-              <motion.div className="cart-empty"  initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-                <div className="cart-empty__icon"><ShoppingBag size={52} strokeWidth={1.1} /></div>
-                <h2 className="cart-empty__title">Votre panier est vide</h2>
-                <p className="cart-empty__sub">Découvrez nos créations artisanales uniques</p>
-                <Link href="/boutique" className="cart-checkout-btn" style={{ width: "auto", padding: "0.85rem 2rem" }}>
-                  Explorer la boutique <ArrowRight size={14} />
-                </Link>
+              <motion.div className="cart-empty-page" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+                <section className="cart-empty__panel">
+                  <div className="cart-empty__icon"><ShoppingBag size={36} strokeWidth={1.7} /></div>
+                  <h2 className="cart-empty__title">Votre panier est vide</h2>
+                  <p className="cart-empty__sub">
+                    Découvrez nos créations artisanales uniques, faites main en Tunisie.
+                  </p>
+                  <Link href="/boutique" className="cart-checkout-btn">
+                    Explorer la boutique <ArrowRight size={16} />
+                  </Link>
+                </section>
 
-                {/* Most viewed products */}
                 {mostViewed.length > 0 && (
-                  <div style={{ marginTop: "3rem", width: "100%" }}>
-                    <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "1.5rem", textAlign: "center" }}>
-                      Tu pourrais aimer aussi
-                    </h3>
-                    <div className="cat__grid cart-mobile-grid">
+                  <section className="cart-recommendations">
+                    <h3 className="cart-recommendations__heading">Tu pourrais aimer aussi</h3>
+                    <div className="cart-recommendations__grid">
                       {mostViewed.map((product, i) => (
                         <motion.article
                           key={product._id}
-                          className="cat__card"
+                          className="cart-recommendations__card"
                           onClick={() => window.location.href = `/boutique/${product.slug || product._id}`}
                           initial={{ opacity: 0, y: 20 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ duration: 0.4, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] as any }}
                         >
-                          <div className="cat__card-img">
+                          <div className="cart-recommendations__image">
                             {product.images?.[0] ? (
                               <img src={product.images[0]} alt={product.title} />
                             ) : (
-                              <div className="cat__card-placeholder"><Package size={28} /></div>
-                            )}
-
-                            {product.subcategoryL2?.name && (
-                              <span className="cat__card-badge">{product.subcategoryL2.name}</span>
+                              <div className="cart-recommendations__placeholder"><Package size={28} /></div>
                             )}
 
                             <button
-                              className="cat__card-wish"
+                              className="cart-recommendations__action"
                               onClick={(e) => { e.stopPropagation(); /* toggleWish(product._id) */ }}>
                               <Heart size={16} fill="none" stroke="currentColor" />
                             </button>
                             <button
-                              className="cat__card-bag"
+                              className="cart-recommendations__action"
                               onClick={(e) => { e.stopPropagation(); handleAddToCart(product); }}
                               aria-label="Ajouter au panier">
                               <ShoppingBag size={15} />
                             </button>
                           </div>
 
-                          <div className="cat__card-body" style={{textAlign:"start"}}>
-                            <h3 className="cat__card-title">{product.title}</h3>
-                            <div className="cat__card-trail">
+                          <div className="cart-recommendations__body">
+                            <div className="cart-recommendations__category">
                               {[product.subcategoryL2?.name, product.subcategoryL3?.name].filter(Boolean).join(" • ")}
                             </div>
-                            <div className="cat__card-foot">
-                              <span className="cat__card-price">
-                                <ProductPrice price={product.price} solde={product.solde} />
-                              </span>
-                            </div>
+                            <h3 className="cart-recommendations__product-title">{product.title}</h3>
+                            <span className="cart-recommendations__price">
+                              <ProductPrice price={product.price} solde={product.solde} />
+                            </span>
                           </div>
                         </motion.article>
                       ))}
                     </div>
-                  </div>
+                  </section>
                 )}
               </motion.div>
 

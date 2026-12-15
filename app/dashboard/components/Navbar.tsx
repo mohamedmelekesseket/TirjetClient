@@ -455,13 +455,13 @@ export default function Navbar({ title, role }: { title: string; role: Role }) {
             )}
           </div>
 
-          <div className="navbar-profile">
-            <div className="navbar-avatar">{avatarText}</div>
-            <div>
+          <Link href="/"className="navbar-profile">
+            <div className="navbar-avatar"><Home/></div>
+            {/* <div>
               <div className="navbar-profile-name">{displayName}</div>
               <div className="navbar-profile-role">{displayRole}</div>
-            </div>
-          </div>
+            </div> */}
+          </Link>
         </div>
       </div>
 

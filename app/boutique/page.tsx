@@ -1,19 +1,21 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { use, useState, useEffect, useCallback } from "react";
-import { Check, Heart, HeartOff, Search, SlidersHorizontal, X, Loader2, Package } from "lucide-react";
-import Link from "next/link";
+import { use, useState, useEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
+import { Bookmark, Loader2, Package, Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useApiToken } from "@/lib/useApiToken";
+import { useCart } from "../context/CartContext";
+import { showErrorToast, showSuccessToast } from "@/lib/toast";
 import { getProductPrice, hasProductDiscount } from "@/lib/productPricing";
 import ProductPrice from "@/components/ProductPrice";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const MAX_PRICE = 2000;
 
 const REGIONS = ["Kairouan", "Nabeul", "Djerba", "Sfax", "Tunis", "Sejnane"];
 const MATS    = ["Laine", "Argent", "Céramique", "Cuir", "Alfa", "Cuivre"];
-const COLORS  = ["Rouge", "Bleu", "Vert", "Jaune", "Noir", "Blanc", "Beige", "Marron", "Gris", "Or", "Argent"];
 
 const values = [
   { n: "01", t: "Paiement simple et rassurant, sécurisé à chaque étape." },
@@ -51,6 +53,57 @@ interface Product {
 
 type FilterGroup = "cat" | "region" | "mat" | "color" | "tag";
 
+function CartConfirmModal({
+  product,
+  onClose,
+  onConfirm,
+}: {
+  product: Product;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return createPortal(
+    <div className="confirm-modal-overlay" onClick={onClose}>
+      <motion.div
+        className="confirm-modal"
+        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.9, y: 20 }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        onClick={event => event.stopPropagation()}
+      >
+        <div className="confirm-modal__header">
+          <h3 className="confirm-modal__title">Ajouter au panier</h3>
+          <button onClick={onClose} className="confirm-modal__close" aria-label="Fermer">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="confirm-modal__content">
+          <div className="confirm-modal__product">
+            <div className="confirm-modal__image">
+              {product.images?.[0]
+                ? <motion.img src={product.images[0]} alt={product.title} />
+                : <div className="confirm-modal__placeholder"><Package size={32} /></div>}
+            </div>
+            <div className="confirm-modal__details">
+              <h4 className="confirm-modal__product-title">{product.title}</h4>
+              <p className="confirm-modal__product-price">
+                <ProductPrice price={product.price} solde={product.solde} />
+              </p>
+            </div>
+          </div>
+          <p className="confirm-modal__message">Êtes-vous sûr de vouloir ajouter ce produit au panier ?</p>
+        </div>
+        <div className="confirm-modal__actions">
+          <button onClick={onClose} className="confirm-modal__btn confirm-modal__btn--cancel">Annuler</button>
+          <button onClick={onConfirm} className="confirm-modal__btn confirm-modal__btn--confirm">Oui, ajouter</button>
+        </div>
+      </motion.div>
+    </div>,
+    document.body
+  );
+}
+
 export default function Boutique({
   searchParams,
 }: {
@@ -59,6 +112,7 @@ export default function Boutique({
   const searchParam = use(searchParams).search;
   const initialSearch = typeof searchParam === "string" ? searchParam : "";
   const { apiToken, session } = useApiToken();
+  const { addToCart } = useCart();
   const router = useRouter();
 
   const [products, setProducts]   = useState<Product[]>([]);
@@ -69,7 +123,7 @@ export default function Boutique({
   const [wishlist, setWishlist]   = useState<string[]>([]);
   const [wishPending, setWishPending] = useState<string[]>([]);
 
-  const [addedIds, setAddedIds]   = useState<string[]>([]);
+  const [confirmProduct, setConfirmProduct] = useState<Product | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [sortBy, setSortBy] = useState<"newest" | "popular" | "price-asc" | "price-desc">("newest");
@@ -80,11 +134,15 @@ export default function Boutique({
     color:    [] as string[],
     tag:      [] as string[],
     minPrice: 0,
-    maxPrice: 5000,
+    maxPrice: MAX_PRICE,
     inStock:  false,
     onSale:   false,
     featured: false,
   });
+  const [toolbarFixed, setToolbarFixed] = useState(false);
+  const [toolbarTop, setToolbarTop] = useState(0);
+  const [toolbarHeight, setToolbarHeight] = useState(76);
+  const toolbarShellRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setSearchQuery(initialSearch);
@@ -128,8 +186,8 @@ export default function Boutique({
           ? data
           : data.products ?? data.data ?? [];
         setProducts(list.filter(p => p.isApproved && p.stock > 0));
-      } catch (err: any) {
-        setError(err.message);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Une erreur est survenue.");
       } finally {
         setLoading(false);
       }
@@ -180,11 +238,25 @@ export default function Boutique({
     }
   }, [apiToken, wishlist, wishPending]);
 
-  // ── Add to cart ───────────────────────────────────────────────────────────
-  const handleAddToCart = (id: string) => {
-    setAddedIds(p => [...p, id]);
-    setTimeout(() => setAddedIds(p => p.filter(i => i !== id)), 2000);
-  };
+  const handleAddToCart = useCallback((product: Product) => {
+    if (!session) {
+      showErrorToast("Vous devez être connecté pour ajouter au panier");
+      return;
+    }
+    setConfirmProduct(product);
+  }, [session]);
+
+  const confirmAddToCart = useCallback(async () => {
+    if (!confirmProduct) return;
+    try {
+      await addToCart(confirmProduct._id, 1);
+      showSuccessToast("Produit ajouté au panier !");
+      setConfirmProduct(null);
+    } catch (error) {
+      console.error("Error adding to cart:", error);
+      showErrorToast("Erreur lors de l'ajout au panier");
+    }
+  }, [confirmProduct, addToCart]);
 
   // ── Filter helpers ────────────────────────────────────────────────────────
   const toggleChip = (group: FilterGroup, val: string) =>
@@ -198,7 +270,7 @@ export default function Boutique({
   const clearAll = () => {
     setFilters({
       cat: [], region: [], mat: [], color: [], tag: [],
-      minPrice: 0, maxPrice: 5000, inStock: false, onSale: false, featured: false
+      minPrice: 0, maxPrice: MAX_PRICE, inStock: false, onSale: false, featured: false
     });
     setSearchQuery("");
     setSortBy("newest");
@@ -207,8 +279,9 @@ export default function Boutique({
   const activeCount =
     filters.cat.length + filters.region.length + filters.mat.length +
     filters.color.length + filters.tag.length +
-    (filters.minPrice > 0 || filters.maxPrice < 5000 ? 1 : 0) +
-    (filters.inStock ? 1 : 0) + (filters.onSale ? 1 : 0) + (filters.featured ? 1 : 0);
+    (filters.minPrice > 0 || filters.maxPrice < MAX_PRICE ? 1 : 0) +
+    (filters.inStock ? 1 : 0) + (filters.onSale ? 1 : 0) + (filters.featured ? 1 : 0) +
+    Number(searchQuery.length > 0);
 
   const filteredProducts = products.filter(p => {
     if (filters.cat.length && !filters.cat.includes(getCategoryId(p.category))) return false;
@@ -244,6 +317,38 @@ export default function Boutique({
     }
   });
 
+  useEffect(() => {
+    const shell = toolbarShellRef.current;
+    if (!shell) return;
+
+    let frame = 0;
+    const toolbar = shell.querySelector<HTMLElement>(".boutique__toolbar");
+    const resizeObserver = toolbar ? new ResizeObserver(() => {
+      setToolbarHeight(toolbar.offsetHeight);
+    }) : null;
+    if (toolbar) resizeObserver?.observe(toolbar);
+    const updateToolbarPosition = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const header = document.querySelector<HTMLElement>(".hdr");
+        const headerBottom = Math.max(0, header?.getBoundingClientRect().bottom ?? 0);
+        setToolbarTop(headerBottom);
+        if (toolbar) setToolbarHeight(toolbar.offsetHeight);
+        setToolbarFixed(shell.getBoundingClientRect().top <= headerBottom);
+      });
+    };
+
+    updateToolbarPosition();
+    window.addEventListener("scroll", updateToolbarPosition, { passive: true });
+    window.addEventListener("resize", updateToolbarPosition);
+    return () => {
+      cancelAnimationFrame(frame);
+      resizeObserver?.disconnect();
+      window.removeEventListener("scroll", updateToolbarPosition);
+      window.removeEventListener("resize", updateToolbarPosition);
+    };
+  }, []);
+
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="boutique__page">
@@ -251,241 +356,238 @@ export default function Boutique({
       {/* HERO */}
       <header className="boutique__hero">
         <motion.p className="boutique__hero-eyebrow"
-          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.1 }}>
-          Artisanat Tunisien · Collection 2025
+          initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.1 }}>
+          ARTISANAT TUNISIEN
         </motion.p>
         <motion.h1 className="boutique__hero-title"
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.25 }}>
-          L'art de<br /><em>l'artisan</em>
+          initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.2 }}>
+          Boutique
         </motion.h1>
         <div className="boutique__hero-line" />
+        <p className="boutique__hero-description">
+          Des pièces uniques, façonnées à la main par les artisans de Tunisie.
+        </p>
       </header>
 
-      {/* SEARCH + FILTER */}
-      <motion.div className="boutique__search"
-        initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, delay: 0.55 }}>
-
-        <div className="boutique__search-row">
-          <div className="boutique__search-field">
-            <span className="boutique__search-icon" aria-hidden="true"><Search size={16} /></span>
-            <input
-              type="text"
-              placeholder="Rechercher une pièce, une région ou une technique…"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-            />
-          </div>
-          <button
-            className={`boutique__filter-btn${panelOpen ? " boutique__filter-btn--open" : ""}`}
-            onClick={() => setPanelOpen(v => !v)}
-          >
-            <span aria-hidden="true"><SlidersHorizontal size={16} /></span>
-            Filtres
-            {activeCount > 0 && <span className="boutique__filter-badge">{activeCount}</span>}
-          </button>
-        </div>
-
-        {/* Collapsible filter panel */}
+      <div
+        ref={toolbarShellRef}
+        className="boutique__toolbar-shell"
+        style={{ height: toolbarFixed ? toolbarHeight : undefined }}
+      >
         <motion.div
-          initial={false}
-          animate={{ height: panelOpen ? "auto" : 0, opacity: panelOpen ? 1 : 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] as any }}
-          style={{ overflow: "hidden" }}
+          className={`boutique__toolbar${toolbarFixed ? " boutique__toolbar--fixed" : ""}`}
+          style={toolbarFixed ? { top: toolbarTop } : undefined}
+          initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.35 }}
         >
-          <div className="boutique__filter-panel">
+          <div className="boutique__toolbar-row">
+            <button
+              className={`boutique__filter-btn${panelOpen ? " boutique__filter-btn--open" : ""}`}
+              onClick={() => setPanelOpen(open => !open)}
+              aria-expanded={panelOpen}
+            >
+              <SlidersHorizontal size={15} />
+              Filtrer
+              {activeCount > 0 && <span className="boutique__filter-badge">{activeCount}</span>}
+            </button>
 
-            {/* Category chips */}
-            <div className="boutique__filter-group">
-              <div className="boutique__filter-label">Catégorie</div>
-              <div className="boutique__chips">
-                {categories.map(cat => (
-                  <button key={cat._id}
-                    className={`boutique__chip${filters.cat.includes(cat._id) ? " boutique__chip--active" : ""}`}
-                    onClick={() => toggleChip("cat", cat._id)}>
-                    {cat.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="boutique__filter-group">
-              <div className="boutique__filter-label">Région</div>
-              <div className="boutique__chips">
-                {REGIONS.map(v => (
-                  <button key={v}
-                    className={`boutique__chip${filters.region.includes(v) ? " boutique__chip--active" : ""}`}
-                    onClick={() => toggleChip("region", v)}>{v}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="boutique__filter-group">
-              <div className="boutique__filter-label">Matière</div>
-              <div className="boutique__chips">
-                {MATS.map(v => (
-                  <button key={v}
-                    className={`boutique__chip${filters.mat.includes(v) ? " boutique__chip--active" : ""}`}
-                    onClick={() => toggleChip("mat", v)}>{v}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="boutique__filter-group">
-              <div className="boutique__filter-label">Couleur</div>
-              <div className="boutique__chips">
-                {COLORS.map(v => (
-                  <button key={v}
-                    className={`boutique__chip${filters.color.includes(v) ? " boutique__chip--active" : ""}`}
-                    onClick={() => toggleChip("color", v)}>{v}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="boutique__filter-group">
-              <div className="boutique__filter-label">Tags</div>
-              <div className="boutique__chips">
-                {Array.from(new Set(products.flatMap(p => p.tags || []))).slice(0, 10).map(v => (
-                  <button key={v}
-                    className={`boutique__chip${filters.tag.includes(v) ? " boutique__chip--active" : ""}`}
-                    onClick={() => toggleChip("tag", v)}>{v}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="boutique__filter-group">
-              <div className="boutique__filter-label">Disponibilité</div>
-              <div className="boutique__chips">
-                <button
-                  className={`boutique__chip${filters.inStock ? " boutique__chip--active" : ""}`}
-                  onClick={() => setFilters(p => ({ ...p, inStock: !p.inStock }))}>
-                  En stock
-                </button>
-                <button
-                  className={`boutique__chip${filters.onSale ? " boutique__chip--active" : ""}`}
-                  onClick={() => setFilters(p => ({ ...p, onSale: !p.onSale }))}>
-                  En promotion
-                </button>
-                <button
-                  className={`boutique__chip${filters.featured ? " boutique__chip--active" : ""}`}
-                  onClick={() => setFilters(p => ({ ...p, featured: !p.featured }))}>
-                  Vedette
-                </button>
-              </div>
-            </div>
-
-            <div className="boutique__filter-group">
-              <div className="boutique__filter-label">Trier par</div>
-              <select
-                value={sortBy}
-                onChange={e => setSortBy(e.target.value as any)}
-                style={{
-                  padding: "8px 12px",
-                  borderRadius: "8px",
-                  border: "1px solid #e2e8f0",
-                  background: "white",
-                  fontSize: "14px",
-                  cursor: "pointer",
-                }}
+            <nav className="boutique__category-nav" aria-label="Catégories">
+              <button
+                className={`boutique__category-link${filters.cat.length === 0 ? " is-active" : ""}`}
+                onClick={() => setFilters(current => ({ ...current, cat: [] }))}
               >
-                <option value="newest">Nouveautés</option>
-                <option value="popular">Populaires</option>
-                <option value="price-asc">Prix croissant</option>
-                <option value="price-desc">Prix décroissant</option>
-              </select>
-            </div>
+                Tout
+              </button>
+              {categories.map(category => (
+                <button
+                  key={category._id}
+                  className={`boutique__category-link${filters.cat.length === 1 && filters.cat[0] === category._id ? " is-active" : ""}`}
+                  onClick={() => setFilters(current => ({
+                    ...current,
+                    cat: current.cat.length === 1 && current.cat[0] === category._id ? [] : [category._id],
+                  }))}
+                >
+                  {category.name}
+                </button>
+              ))}
+            </nav>
 
-            <div className="boutique__filter-group">
-              <div className="boutique__filter-label">Prix (TND)</div>
-              <div className="boutique__price-range">
-                <div className="boutique__price-display">
-                  <span className="boutique__price-val">Min <em>{filters.minPrice.toLocaleString("fr-TN")}</em></span>
-                  <span className="boutique__price-val">Max <em>{filters.maxPrice.toLocaleString("fr-TN")}</em></span>
-                </div>
-                <div className="boutique__slider-wrap">
-                  <div className="boutique__slider-track" />
-                  <div className="boutique__slider-fill" style={{
-                    left:  `${(filters.minPrice / 5000) * 100}%`,
-                    width: `${((filters.maxPrice - filters.minPrice) / 5000) * 100}%`,
+            <div className="boutique__toolbar-price">
+              <div className="boutique__toolbar-price-values">
+                <span>{filters.minPrice.toLocaleString("fr-TN")} TND</span>
+                <span>{filters.maxPrice.toLocaleString("fr-TN")} TND</span>
+              </div>
+              <div className="boutique__slider-wrap">
+                <div className="boutique__slider-track" />
+                <div className="boutique__slider-fill" style={{
+                  left: `${(filters.minPrice / MAX_PRICE) * 100}%`,
+                  width: `${((filters.maxPrice - filters.minPrice) / MAX_PRICE) * 100}%`,
+                }} />
+                <input type="range" className="boutique__price-slider"
+                  aria-label="Prix minimum"
+                  min={0} max={MAX_PRICE} step={50} value={filters.minPrice}
+                  onChange={event => {
+                    const value = Math.min(Number(event.target.value), filters.maxPrice - 50);
+                    setFilters(current => ({ ...current, minPrice: Math.max(0, value) }));
                   }} />
-                  <input type="range" className="boutique__price-slider"
-                    min={0} max={5000} step={50} value={filters.minPrice}
-                    onChange={e => {
-                      const v = Math.min(Number(e.target.value), filters.maxPrice - 50);
-                      setFilters(p => ({ ...p, minPrice: v }));
-                    }} />
-                  <input type="range" className="boutique__price-slider"
-                    min={0} max={5000} step={50} value={filters.maxPrice}
-                    onChange={e => {
-                      const v = Math.max(Number(e.target.value), filters.minPrice + 50);
-                      setFilters(p => ({ ...p, maxPrice: v }));
-                    }} />
+                <input type="range" className="boutique__price-slider"
+                  aria-label="Prix maximum"
+                  min={0} max={MAX_PRICE} step={50} value={filters.maxPrice}
+                  onChange={event => {
+                    const value = Math.max(Number(event.target.value), filters.minPrice + 50);
+                    setFilters(current => ({ ...current, maxPrice: Math.min(MAX_PRICE, value) }));
+                  }} />
+              </div>
+              <span className="boutique__toolbar-price-limit">0 — 2 000 TND</span>
+            </div>
+          </div>
+
+          <motion.div
+            className="boutique__filter-popover-wrap"
+            initial={false}
+            animate={{ height: panelOpen ? "auto" : 0, opacity: panelOpen ? 1 : 0 }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] as const }}
+            style={{ overflow: "hidden" }}
+          >
+            <div className="boutique__filter-panel">
+              <div className="boutique__filter-search">
+                <Search size={16} aria-hidden="true" />
+                <input
+                  type="search"
+                  placeholder="Rechercher une pièce, une région ou une technique…"
+                  value={searchQuery}
+                  onChange={event => setSearchQuery(event.target.value)}
+                />
+              </div>
+
+              {categories.length > 0 && <div className="boutique__filter-group">
+                <div className="boutique__filter-label">Catégorie</div>
+                <div className="boutique__chips">
+                  {categories.map(category => (
+                    <button key={category._id}
+                      className={`boutique__chip${filters.cat.includes(category._id) ? " boutique__chip--active" : ""}`}
+                      onClick={() => toggleChip("cat", category._id)}>
+                      {category.name}
+                    </button>
+                  ))}
                 </div>
-                <div className="boutique__price-labels">
-                  <span>0 TND</span><span>5 000 TND</span>
+              </div>}
+
+              <div className="boutique__filter-group">
+                <div className="boutique__filter-label">Région</div>
+                <div className="boutique__chips">
+                  {REGIONS.map(value => (
+                    <button key={value}
+                      className={`boutique__chip${filters.region.includes(value) ? " boutique__chip--active" : ""}`}
+                      onClick={() => toggleChip("region", value)}>{value}
+                    </button>
+                  ))}
                 </div>
               </div>
+
+              <div className="boutique__filter-group">
+                <div className="boutique__filter-label">Matière</div>
+                <div className="boutique__chips">
+                  {MATS.map(value => (
+                    <button key={value}
+                      className={`boutique__chip${filters.mat.includes(value) ? " boutique__chip--active" : ""}`}
+                      onClick={() => toggleChip("mat", value)}>{value}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {Array.from(new Set(products.flatMap(product => product.colors || []))).length > 0 && (
+                <div className="boutique__filter-group">
+                  <div className="boutique__filter-label">Couleur</div>
+                  <div className="boutique__chips">
+                    {Array.from(new Set(products.flatMap(product => product.colors || []))).map(value => (
+                      <button key={value}
+                        className={`boutique__chip${filters.color.includes(value) ? " boutique__chip--active" : ""}`}
+                        onClick={() => toggleChip("color", value)}>{value}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {Array.from(new Set(products.flatMap(product => product.tags || []))).length > 0 && (
+                <div className="boutique__filter-group">
+                  <div className="boutique__filter-label">Tags</div>
+                  <div className="boutique__chips">
+                    {Array.from(new Set(products.flatMap(product => product.tags || []))).map(value => (
+                      <button key={value}
+                        className={`boutique__chip${filters.tag.includes(value) ? " boutique__chip--active" : ""}`}
+                        onClick={() => toggleChip("tag", value)}>{value}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="boutique__filter-group">
+                <div className="boutique__filter-label">Disponibilité</div>
+                <div className="boutique__chips">
+                  <button className={`boutique__chip${filters.inStock ? " boutique__chip--active" : ""}`}
+                    onClick={() => setFilters(current => ({ ...current, inStock: !current.inStock }))}>En stock</button>
+                  <button className={`boutique__chip${filters.onSale ? " boutique__chip--active" : ""}`}
+                    onClick={() => setFilters(current => ({ ...current, onSale: !current.onSale }))}>En promotion</button>
+                  <button className={`boutique__chip${filters.featured ? " boutique__chip--active" : ""}`}
+                    onClick={() => setFilters(current => ({ ...current, featured: !current.featured }))}>Vedette</button>
+                </div>
+              </div>
+
+              <div className="boutique__filter-group boutique__sort-group">
+                <label className="boutique__filter-label" htmlFor="boutique-sort">Trier par</label>
+                <select id="boutique-sort" value={sortBy}
+                  onChange={event => setSortBy(event.target.value as typeof sortBy)}>
+                  <option value="newest">Nouveautés</option>
+                  <option value="popular">Populaires</option>
+                  <option value="price-asc">Prix croissant</option>
+                  <option value="price-desc">Prix décroissant</option>
+                </select>
+              </div>
             </div>
-
-          </div>
+          </motion.div>
         </motion.div>
+      </div>
 
-        {/* Active filter tags */}
-        <AnimatePresence>
-          {activeCount > 0 && (
-            <motion.div className="boutique__active-tags"
-              initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
-              {filters.cat.map(id => {
-                const name = categories.find(c => c._id === id)?.name ?? id;
-                return (
-                  <button key={`cat-${id}`} className="boutique__tag"
-                    onClick={() => toggleChip("cat", id)}>
-                    {name} <span aria-hidden="true"><X size={14} /></span>
-                  </button>
-                );
-              })}
-              {(["region", "mat", "color", "tag"] as FilterGroup[]).flatMap(group =>
-                (filters[group as keyof typeof filters] as string[]).map((val: string) => (
-                  <button key={`${group}-${val}`} className="boutique__tag"
-                    onClick={() => toggleChip(group, val)}>
-                    {val} <span aria-hidden="true"><X size={14} /></span>
-                  </button>
-                ))
-              )}
-              {filters.inStock && (
-                <button className="boutique__tag" onClick={() => setFilters(p => ({ ...p, inStock: false }))}>
-                  En stock <span aria-hidden="true"><X size={14} /></span>
+      <AnimatePresence>
+        {activeCount > 0 && (
+          <motion.div className="boutique__active-tags"
+            initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+            {searchQuery && <button className="boutique__tag" onClick={() => setSearchQuery("")}>
+              Recherche : {searchQuery} <span aria-hidden="true"><X size={14} /></span>
+            </button>}
+            {filters.cat.map(id => (
+              <button key={`cat-${id}`} className="boutique__tag" onClick={() => toggleChip("cat", id)}>
+                {categories.find(category => category._id === id)?.name ?? id}
+                <span aria-hidden="true"><X size={14} /></span>
+              </button>
+            ))}
+            {(["region", "mat", "color", "tag"] as FilterGroup[]).flatMap(group =>
+              (filters[group] as string[]).map(value => (
+                <button key={`${group}-${value}`} className="boutique__tag" onClick={() => toggleChip(group, value)}>
+                  {value} <span aria-hidden="true"><X size={14} /></span>
                 </button>
-              )}
-              {filters.onSale && (
-                <button className="boutique__tag" onClick={() => setFilters(p => ({ ...p, onSale: false }))}>
-                  En promotion <span aria-hidden="true"><X size={14} /></span>
-                </button>
-              )}
-              {filters.featured && (
-                <button className="boutique__tag" onClick={() => setFilters(p => ({ ...p, featured: false }))}>
-                  Vedette <span aria-hidden="true"><X size={14} /></span>
-                </button>
-              )}
-              {(filters.minPrice > 0 || filters.maxPrice < 5000) && (
-                <button className="boutique__tag"
-                  onClick={() => setFilters(p => ({ ...p, minPrice: 0, maxPrice: 5000 }))}>
-                  {filters.minPrice.toLocaleString("fr-TN")} – {filters.maxPrice.toLocaleString("fr-TN")} TND{" "}
-                  <span aria-hidden="true"><X size={14} /></span>
-                </button>
-              )}
-              <button className="boutique__clear-btn" onClick={clearAll}>Tout effacer</button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+              ))
+            )}
+            {filters.inStock && <button className="boutique__tag" onClick={() => setFilters(current => ({ ...current, inStock: false }))}>En stock <X size={14} /></button>}
+            {filters.onSale && <button className="boutique__tag" onClick={() => setFilters(current => ({ ...current, onSale: false }))}>En promotion <X size={14} /></button>}
+            {filters.featured && <button className="boutique__tag" onClick={() => setFilters(current => ({ ...current, featured: false }))}>Vedette <X size={14} /></button>}
+            {(filters.minPrice > 0 || filters.maxPrice < MAX_PRICE) && (
+              <button className="boutique__tag" onClick={() => setFilters(current => ({ ...current, minPrice: 0, maxPrice: MAX_PRICE }))}>
+                {filters.minPrice.toLocaleString("fr-TN")} – {filters.maxPrice.toLocaleString("fr-TN")} TND
+                <X size={14} />
+              </button>
+            )}
+            <button className="boutique__clear-btn" onClick={clearAll}>Tout effacer</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* MAIN */}
       <main className="boutique__main">
@@ -539,26 +641,35 @@ export default function Boutique({
               const catName   = getCategoryName(p.category);
 
               return (
-                // ── Outer wrapper is now a plain div, not a Link ──────────────
                 <motion.div
                   key={p._id}
                   className="boutique__card"
                   onClick={() => router.push(`/boutique/${p.slug || p._id}`)}
                   style={{ cursor: "pointer" }}
                   initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.7, delay: 0.8 + index * 0.1, ease: [0.16, 1, 0.3, 1] as any }}
+                  transition={{ duration: 0.7, delay: 0.8 + index * 0.1, ease: [0.16, 1, 0.3, 1] as const }}
                   whileHover={{ y: -6 }}>
 
                   {/* Image */}
                   <div className="boutique__card-img">
                     {p.images?.[0] ? (
-                      <motion.img
-                        src={p.images[0]}
-                        alt={p.title}
-                        loading="lazy"
-                        whileHover={{ scale: 1.07 }}
-                        transition={{ duration: 1.4 }}
-                      />
+                      <>
+                        <motion.img
+                          className="boutique__card-image boutique__card-image--primary"
+                          src={p.images[0]}
+                          alt={p.title}
+                          loading="lazy"
+                        />
+                        {p.images[1] && (
+                          <motion.img
+                            className="boutique__card-image boutique__card-image--secondary"
+                            src={p.images[1]}
+                            alt=""
+                            aria-hidden="true"
+                            loading="lazy"
+                          />
+                        )}
+                      </>
                     ) : (
                       <div style={{
                         width: "100%", height: "100%",
@@ -568,47 +679,35 @@ export default function Boutique({
                         <Package size={36} />
                       </div>
                     )}
-                    <div className="boutique__card-overlay" />
-
-                    <span className="boutique__card-cat">{catName}</span>
-
-                    {/* Wishlist button — stopPropagation so card click doesn't fire */}
-                    <button
-                      className="boutique__card-wish"
-                      onClick={e => { e.preventDefault(); e.stopPropagation(); toggleWish(p._id); }}
-                      disabled={isPending}
-                      style={{
-                        color:   isWished ? "#d4784f" : undefined,
-                        opacity: isPending ? 0.5 : 1,
-                        cursor:  isPending ? "wait" : "pointer",
-                      }}
-                      aria-label={isWished ? "Retirer des favoris" : "Ajouter aux favoris"}
-                    >
-                      {isWished
-                        ? <Heart size={18} fill="currentColor" />
-                        : <HeartOff size={18} />}
-                    </button>
-                  </div>
-
-                  {/* Body */}
-                  <div className="boutique__card-body">
-                    <div className="boutique__card-top">
-                      <h3 className="boutique__card-title">{p.title}</h3>
-                      <ProductPrice price={p.price} solde={p.solde} className="boutique__card-price" />
+                    <div className="boutique__card-actions">
+                      <button
+                        className="boutique__card-action"
+                        onClick={event => { event.preventDefault(); event.stopPropagation(); toggleWish(p._id); }}
+                        disabled={isPending}
+                        aria-label={isWished ? "Retirer des favoris" : "Ajouter aux favoris"}
+                        title={isWished ? "Retirer des favoris" : "Ajouter aux favoris"}
+                      >
+                        <Bookmark size={16} fill={isWished ? "currentColor" : "none"} />
+                      </button>
+                      <button
+                        className="boutique__card-action"
+                        onClick={event => { event.preventDefault(); event.stopPropagation(); handleAddToCart(p); }}
+                        aria-label="Ajouter au panier"
+                        title="Ajouter au panier"
+                      >
+                        <ShoppingBag size={16} />
+                      </button>
                     </div>
-                    <p className="boutique__card-desc">{p.description.slice(0, 120)} ...</p>
                   </div>
 
-                  <div className="boutique__card-footer">
-                    <span className="boutique__card-loc">{p.location ?? catName}</span>
-                    {/* Only <a> inside the card — no nesting issue */}
-                    <Link
-                      href={`/boutique/${p.slug || p._id}`}
-                      className="boutique__card-cta"
-                      onClick={e => e.stopPropagation()}
-                    >
-                      Voir la pièce →
-                    </Link>
+                  <div className="boutique__card-body">
+                    <h3 className="boutique__card-title">{p.title}</h3>
+                    <div className="boutique__card-bottom">
+                      <ProductPrice price={p.price} solde={p.solde} className="boutique__card-price" />
+                      <span className="boutique__card-meta">
+                        {p.colors?.length ? `${p.colors.length} couleur${p.colors.length > 1 ? "s" : ""}` : (p.location || catName)}
+                      </span>
+                    </div>
                   </div>
                 </motion.div>
               );
@@ -632,6 +731,16 @@ export default function Boutique({
           </div>
         </motion.div>
       </main>
+
+      <AnimatePresence>
+        {confirmProduct && (
+          <CartConfirmModal
+            product={confirmProduct}
+            onClose={() => setConfirmProduct(null)}
+            onConfirm={confirmAddToCart}
+          />
+        )}
+      </AnimatePresence>
 
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>

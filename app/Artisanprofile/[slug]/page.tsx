@@ -320,14 +320,18 @@ function ProductCard({
 
 // ─── InfoCard sidebar ──────────────────────────────────────────────────────────
 
-function InfoCard({ artisan, joinDate, totalProducts }: {
+function InfoCard({ artisan, joinDate, totalProducts, isFixed, isStopped, cardRef }: {
   artisan: ArtisanProfile;
   joinDate: string;
   totalProducts: number;
+  isFixed: boolean;
+  isStopped: boolean;
+  cardRef: (node: HTMLElement | null) => void;
 }) {
   return (
     <motion.aside
-      className="artp-info-card"
+      ref={cardRef}
+      className={`artp-info-card${isFixed ? " artp-info-card--fixed" : ""}${isStopped ? " artp-info-card--stopped" : ""}`}
       initial={{ opacity: 0, x: 24 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: 0.35, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
@@ -500,8 +504,46 @@ export default function ArtisanProfilePage({
   const [cartAdded, setCartAdded] = useState<string[]>([]);
   const [filter, setFilter] = useState("all");
   const [tab, setTab] = useState<"creations" | "about">("creations");
+  const profileRowRef = useRef<HTMLDivElement>(null);
+  const [profileRowVisible, setProfileRowVisible] = useState(true);
+  const ctaBannerRef = useRef<HTMLElement>(null);
+  const infoCardRef = useRef<HTMLElement | null>(null);
+  const [infoCardStopped, setInfoCardStopped] = useState(false);
 
   const { ref: statsRef, visible: statsVisible } = useInView(0.3);
+
+  useEffect(() => {
+    const profileRow = profileRowRef.current;
+    if (!profileRow) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setProfileRowVisible(entry.isIntersecting);
+    });
+    observer.observe(profileRow);
+
+    return () => observer.disconnect();
+  }, [artisan]);
+
+  useEffect(() => {
+    const updateCardPosition = () => {
+      const ctaBanner = ctaBannerRef.current;
+      const infoCard = infoCardRef.current;
+      if (!ctaBanner || !infoCard) return;
+
+      setInfoCardStopped(
+        ctaBanner.getBoundingClientRect().top <= infoCard.offsetHeight + 24
+      );
+    };
+
+    updateCardPosition();
+    window.addEventListener("scroll", updateCardPosition, { passive: true });
+    window.addEventListener("resize", updateCardPosition);
+
+    return () => {
+      window.removeEventListener("scroll", updateCardPosition);
+      window.removeEventListener("resize", updateCardPosition);
+    };
+  }, [artisan]);
 
   useEffect(() => {
     const fetchArtisan = async () => {
@@ -620,6 +662,7 @@ export default function ArtisanProfilePage({
 
           <motion.div
             className="artp-hero__profile-row"
+            ref={profileRowRef}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
@@ -862,11 +905,19 @@ export default function ArtisanProfilePage({
           </AnimatePresence>
         </div>
 
-        <InfoCard artisan={artisan} joinDate={joinDate} totalProducts={products.length} />
+        <InfoCard
+          artisan={artisan}
+          joinDate={joinDate}
+          totalProducts={products.length}
+          isFixed={!profileRowVisible && !infoCardStopped}
+          isStopped={!profileRowVisible && infoCardStopped}
+          cardRef={(node) => { infoCardRef.current = node; }}
+        />
       </div>
 
       {/* ── CTA Banner ───────────────────────────────────────────────────── */}
       <motion.section
+        ref={ctaBannerRef}
         className="artp-cta-banner"
         initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}

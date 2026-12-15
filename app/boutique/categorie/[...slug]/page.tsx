@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
 import {
   ChevronRight, SlidersHorizontal, X, Search,
-  Heart, Package, Loader2, ArrowLeft,
+  Bookmark, Package, Loader2, ArrowLeft,
   Grid3X3, LayoutList, ShoppingBag, Check,
 } from "lucide-react";
 import { useApiToken } from "@/lib/useApiToken";
@@ -17,6 +17,7 @@ import { getProductPrice, hasProductDiscount } from "@/lib/productPricing";
 import ProductPrice from "@/components/ProductPrice";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const MAX_PRICE = 2000;
 
 interface Level4 { _id: string; name: string; slug: string; productCount?: number; }
 interface Level3 { _id: string; name: string; slug: string; subcategories: Level4[]; }
@@ -148,8 +149,12 @@ export default function CategoryPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy]           = useState("newest");
-  const [priceRange, setPriceRange]   = useState<[number, number]>([0, 5000]);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [priceRange, setPriceRange]   = useState<[number, number]>([0, MAX_PRICE]);
+  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
+  const [toolbarFixed, setToolbarFixed] = useState(false);
+  const [toolbarTop, setToolbarTop] = useState(0);
+  const [toolbarHeight, setToolbarHeight] = useState(76);
+  const toolbarShellRef = useRef<HTMLDivElement | null>(null);
   const [viewMode, setViewMode]       = useState<"grid" | "list">("grid");
   const [sortOpen, setSortOpen]       = useState(false);
   const [filters, setFilters] = useState({
@@ -297,6 +302,17 @@ export default function CategoryPage() {
   }, [confirmModal.product, addToCart]);
 
   // ── 5. Filter + sort ──────────────────────────────────────────────────────
+  const availableColors = Array.from(new Set(products.flatMap((p) => p.colors ?? [])));
+  const availableTags = Array.from(new Set(products.flatMap((p) => p.tags ?? []))).slice(0, 8);
+  const activeFilterCount =
+    filters.color.length +
+    filters.tag.length +
+    Number(filters.inStock) +
+    Number(filters.onSale) +
+    Number(filters.featured) +
+    Number(priceRange[0] > 0 || priceRange[1] < MAX_PRICE) +
+    Number(searchQuery.length > 0);
+
   const filtered = products
     .filter((p) => {
       const price = getProductPrice(p);
@@ -330,16 +346,41 @@ export default function CategoryPage() {
 
   const activeName = activeL4?.name ?? activeL3?.name ?? activeL2?.name ?? categoryTree?.name ?? "Catégorie";
   const showError  = !fetching && !!error  && products.length === 0;
-  const showEmpty  = !fetching && !error   && products.length === 0 && !!categoryTree;
+  const showEmpty  = !fetching && !error   && filtered.length === 0 && !!categoryTree;
+
+  useEffect(() => {
+    const shell = toolbarShellRef.current;
+    if (!shell) return;
+
+    let frame = 0;
+    const updateToolbarPosition = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const header = document.querySelector<HTMLElement>(".hdr");
+        const toolbar = shell.querySelector<HTMLElement>(".cat__toolbar");
+        const headerBottom = Math.max(0, header?.getBoundingClientRect().bottom ?? 0);
+        setToolbarTop(headerBottom);
+        if (toolbar) setToolbarHeight(toolbar.offsetHeight);
+        setToolbarFixed(shell.getBoundingClientRect().top <= headerBottom);
+      });
+    };
+
+    updateToolbarPosition();
+    window.addEventListener("scroll", updateToolbarPosition, { passive: true });
+    window.addEventListener("resize", updateToolbarPosition);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updateToolbarPosition);
+      window.removeEventListener("resize", updateToolbarPosition);
+    };
+  }, []);
 
   return (
     <div className="cat__page">
 
       {/* ── HERO ──────────────────────────────────────────────────────── */}
       <div className="cat__hero">
-        <div className="cat__hero-bg" />
         <div className="cat__hero-inner">
-
           <motion.nav className="cat__breadcrumb"
             initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: "easeOut" }}>
@@ -368,293 +409,269 @@ export default function CategoryPage() {
               {categoryTree.description}
             </motion.p>
           )}
-
-          {!activeL2 && (categoryTree?.subcategories?.length ?? 0) > 0 && (
-            <motion.div className="cat__level-pills"
-              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: "easeOut", delay: 0.22 }}>
-              {categoryTree!.subcategories.map((l2) => (
-                <button key={l2._id} className="cat__pill" onClick={() => selectL2(l2)}>
-                  {l2.name}
-                  {l2.subcategories.length > 0 && (
-                    <span className="cat__pill-count">{l2.subcategories.length} sous-cat.</span>
-                  )}
-                  <ChevronRight size={12} />
-                </button>
-              ))}
-            </motion.div>
-          )}
-
-          {activeL2 && !activeL3 && (activeL2.subcategories?.length ?? 0) > 0 && (
-            <motion.div className="cat__level-pills"
-              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: "easeOut", delay: 0.22 }}>
-              {activeL2.subcategories.map((l3) => (
-                <button key={l3._id} className="cat__pill" onClick={() => selectL3(l3)}>
-                  {l3.name}
-                  {l3.subcategories.length > 0 && (
-                    <span className="cat__pill-count">{l3.subcategories.length} pièces</span>
-                  )}
-                  <ChevronRight size={12} />
-                </button>
-              ))}
-            </motion.div>
-          )}
-
-          {activeL3 && !activeL4 && (activeL3.subcategories?.length ?? 0) > 0 && (
-            <motion.div className="cat__level-pills"
-              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: "easeOut", delay: 0.22 }}>
-              {activeL3.subcategories.map((l4) => (
-                <button key={l4._id} className="cat__pill cat__pill--leaf" onClick={() => setActiveL4(l4)}>
-                  <span className="cat__pill-dot" />
-                  {l4.name}
-                  {(l4.productCount ?? 0) > 0 && (
-                    <span className="cat__pill-count">{l4.productCount}</span>
-                  )}
-                </button>
-              ))}
-            </motion.div>
-          )}
-        </div>
-
-        <div className="cat__hero-deco" aria-hidden="true">
-          <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-            <path d="M100,10 L190,55 L190,145 L100,190 L10,145 L10,55 Z"
-              fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" opacity="0.3" />
-            <path d="M100,30 L170,67 L170,133 L100,170 L30,133 L30,67 Z"
-              fill="none" stroke="currentColor" strokeWidth="0.5" opacity="0.2" />
-            <circle cx="100" cy="100" r="8" fill="currentColor" opacity="0.15" />
-          </svg>
         </div>
       </div>
 
       {/* ── TOOLBAR ───────────────────────────────────────────────────── */}
-      <div className="cat__toolbar">
-        <div className="cat__toolbar-inner">
-          <div className="cat__search">
-            <Search size={14} className="cat__search-icon" />
-            <input type="text" placeholder="Rechercher dans cette catégorie…"
-              value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-              className="cat__search-input" />
-            {searchQuery && (
-              <button onClick={() => setSearchQuery("")} className="cat__search-clear"><X size={13} /></button>
-            )}
-          </div>
+      <div
+        ref={toolbarShellRef}
+        className="cat__toolbar-shell"
+        style={toolbarFixed ? { height: toolbarHeight } : undefined}
+      >
+        <div
+          className={`cat__toolbar${toolbarFixed ? " cat__toolbar--fixed" : ""}`}
+          style={toolbarFixed ? { top: toolbarTop } : undefined}
+        >
+          <div className="cat__toolbar-inner">
+          <button
+            type="button"
+            className={`cat__filter-toggle${filterPanelOpen ? " cat__filter-toggle--open" : ""}`}
+            onClick={() => setFilterPanelOpen((open) => !open)}
+            aria-expanded={filterPanelOpen}
+            aria-controls="cat-filter-panel"
+          >
+            <SlidersHorizontal size={15} />
+            <span>Filtrer</span>
+            {activeFilterCount > 0 && <span className="cat__filter-badge">{activeFilterCount}</span>}
+          </button>
 
-          <div className="cat__toolbar-right">
-            <span className="cat__count">{`${filtered.length} pièce${filtered.length !== 1 ? "s" : ""}`}</span>
-
-            <button className="cat__filter-toggle" onClick={() => setSidebarOpen((v) => !v)}>
-              <SlidersHorizontal size={15} /> Filtres
+          <nav className="cat__category-nav" aria-label="Catégories">
+            <button
+              type="button"
+              onClick={() => selectL2(null)}
+              aria-pressed={!activeL2}
+              className={`cat__category-link${!activeL2 ? " cat__category-link--active" : ""}`}
+            >
+              Afficher tout
             </button>
-          </div>
-        </div>
-      </div>
+            {categoryTree?.subcategories.map((category) => (
+              <button
+                key={category._id}
+                type="button"
+                onClick={() => selectL2(category)}
+                aria-pressed={activeL2?._id === category._id}
+                className={`cat__category-link${activeL2?._id === category._id ? " cat__category-link--active" : ""}`}
+              >
+                {category.name}
+              </button>
+            ))}
+          </nav>
 
-      {/* ── BODY ──────────────────────────────────────────────────────── */}
-      <div className="cat__body">
-
-        {/* ── SIDEBAR ─────────────────────────────────────────────────── */}
-        <aside className={`cat__sidebar${sidebarOpen ? " cat__sidebar--mobile-open" : ""}`}>
-          <button className="cat__sidebar-close" onClick={() => setSidebarOpen(false)}><X size={18} /></button>
-
-          {categoryTree && (
-            <div className="cat__sidebar-section">
-              <div className="cat__sidebar-label">Filter</div>
-
-              {/* L1 */}
-              <a role="button" onClick={() => selectL2(null)} style={{ cursor: "pointer" }}
-                className={`cat__sidebar-cat${!activeL2 ? " cat__sidebar-cat--active" : ""}`}>
-                {categoryTree.name}
-              </a>
-
-              {/* L2 */}
-              {categoryTree.subcategories?.map((l2) => (
-                <div key={l2._id}>
-                  <a role="button" onClick={() => selectL2(l2)} style={{ cursor: "pointer" }}
-                    className={`cat__sidebar-l2${activeL2?._id === l2._id ? " cat__sidebar-l2--active" : ""}`}>
-                    <ChevronRight size={10} /> {l2.name}
-                  </a>
-
-                  {/* L3 — only shown when this L2 is active */}
-                  {activeL2?._id === l2._id && l2.subcategories?.map((l3) => (
-                    <div key={l3._id}>
-                      <a role="button" onClick={() => selectL3(l3)} style={{ cursor: "pointer" }}
-                        className={`cat__sidebar-l3${activeL3?._id === l3._id ? " cat__sidebar-l3--active" : ""}`}>
-                        <span className="cat__sidebar-dot" /> {l3.name}
-                      </a>
-
-                      {/* L4 — only shown when this L3 is active */}
-                      {activeL3?._id === l3._id && l3.subcategories?.map((l4) => (
-                        <a key={l4._id} role="button" onClick={() => setActiveL4(l4)} style={{ cursor: "pointer" }}
-                          className={`cat__sidebar-l4${activeL4?._id === l4._id ? " cat__sidebar-l4--active" : ""}`}>
-                          {l4.name}
-                          {(l4.productCount ?? 0) > 0 && (
-                            <span className="cat__sidebar-l4-count">{l4.productCount}</span>
-                          )}
-                        </a>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Price filter */}
-          <div className="cat__sidebar-section">
-            <div className="cat__sidebar-label">Prix (TND)</div>
-            <div className="cat__price-vals">
-              <span>{priceRange[0].toLocaleString("fr-TN")}</span>
-              <span>–</span>
-              <span>{priceRange[1].toLocaleString("fr-TN")}</span>
+          <div className="cat__header-price">
+            <div className="cat__header-price-top">
+              <span className="cat__header-price-title">Prix (TND)</span>
+              <span className="cat__header-price-value">
+                {priceRange[0].toLocaleString("fr-TN")} – {priceRange[1].toLocaleString("fr-TN")}
+              </span>
             </div>
             <div className="cat__range-wrap">
               <div className="cat__range-track" />
               <div className="cat__range-fill" style={{
-                left:  `${(priceRange[0] / 5000) * 100}%`,
-                right: `${100 - (priceRange[1] / 5000) * 100}%`,
+                left: `${(priceRange[0] / MAX_PRICE) * 100}%`,
+                right: `${100 - (priceRange[1] / MAX_PRICE) * 100}%`,
               }} />
-              <input type="range" min={0} max={5000} step={50} value={priceRange[0]}
+              <input
+                type="range"
+                min={0}
+                max={MAX_PRICE}
+                step={50}
+                value={priceRange[0]}
+                aria-label="Prix minimum"
                 onChange={(e) => setPriceRange(([, max]) => [Math.min(+e.target.value, max - 50), max])}
-                className="cat__range-input" />
-              <input type="range" min={0} max={5000} step={50} value={priceRange[1]}
+                className="cat__range-input"
+              />
+              <input
+                type="range"
+                min={0}
+                max={MAX_PRICE}
+                step={50}
+                value={priceRange[1]}
+                aria-label="Prix maximum"
                 onChange={(e) => setPriceRange(([min]) => [min, Math.max(+e.target.value, min + 50)])}
-                className="cat__range-input" />
+                className="cat__range-input"
+              />
             </div>
-            <div className="cat__range-labels"><span>0</span><span>5 000 TND</span></div>
+            <div className="cat__header-price-bottom">
+              <span>0</span>
+              <span>{MAX_PRICE.toLocaleString("fr-TN")} TND</span>
+              <span>{`${filtered.length} pièce${filtered.length !== 1 ? "s" : ""}`}</span>
+            </div>
           </div>
+        </div>
 
-          {/* Color filter — derived from the current products, not a hardcoded list */}
-          <div className="cat__sidebar-section">
-            <div className="cat__sidebar-label">Couleur</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-              {Array.from(new Set(products.flatMap(p => p.colors || []))).map((color) => (
+        {filterPanelOpen && (
+          <div className="cat__filter-popover" id="cat-filter-panel">
+            <div className="cat__filter-popover-header">
+              <div>
+                <h2>Filtres</h2>
+                <p>Affinez votre sélection</p>
+              </div>
+              <button type="button" onClick={() => setFilterPanelOpen(false)} aria-label="Fermer les filtres">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="cat__filter-popover-grid">
+              <div className="cat__filter-search" role="search">
+                <Search size={14} />
+                <input
+                  type="search"
+                  placeholder="Rechercher dans cette catégorie…"
+                  aria-label="Rechercher dans cette catégorie"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <button type="button" onClick={() => setSearchQuery("")} aria-label="Effacer la recherche">
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+
+              {availableColors.length > 0 && (
+                <section className="cat__filter-group">
+                  <h3>Couleur</h3>
+                  <div className="cat__filter-options">
+                    {availableColors.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        aria-pressed={filters.color.includes(color)}
+                        onClick={() => setFilters((current) => ({
+                          ...current,
+                          color: current.color.includes(color)
+                            ? current.color.filter((value) => value !== color)
+                            : [...current.color, color],
+                        }))}
+                        className={`cat__filter-chip${filters.color.includes(color) ? " cat__filter-chip--active" : ""}`}
+                      >
+                        {color}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {availableTags.length > 0 && (
+                <section className="cat__filter-group">
+                  <h3>Tags</h3>
+                  <div className="cat__filter-options">
+                    {availableTags.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        aria-pressed={filters.tag.includes(tag)}
+                        onClick={() => setFilters((current) => ({
+                          ...current,
+                          tag: current.tag.includes(tag)
+                            ? current.tag.filter((value) => value !== tag)
+                            : [...current.tag, tag],
+                        }))}
+                        className={`cat__filter-chip${filters.tag.includes(tag) ? " cat__filter-chip--active" : ""}`}
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="cat__filter-group">
+                <h3>Disponibilité</h3>
+                <div className="cat__availability-options">
+                  <button
+                    type="button"
+                    aria-pressed={filters.inStock}
+                    onClick={() => setFilters((current) => ({ ...current, inStock: !current.inStock }))}
+                    className={`cat__availability-option${filters.inStock ? " cat__availability-option--active" : ""}`}
+                  >
+                    <span className="cat__availability-indicator">{filters.inStock && <Check size={12} />}</span>
+                    En stock
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={filters.onSale}
+                    onClick={() => setFilters((current) => ({ ...current, onSale: !current.onSale }))}
+                    className={`cat__availability-option${filters.onSale ? " cat__availability-option--active" : ""}`}
+                  >
+                    <span className="cat__availability-indicator">{filters.onSale && <Check size={12} />}</span>
+                    En promotion
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={filters.featured}
+                    onClick={() => setFilters((current) => ({ ...current, featured: !current.featured }))}
+                    className={`cat__availability-option${filters.featured ? " cat__availability-option--active" : ""}`}
+                  >
+                    <span className="cat__availability-indicator">{filters.featured && <Check size={12} />}</span>
+                    Vedette
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <div className="cat__filter-popover-footer">
+              <span>{`${filtered.length} pièce${filtered.length !== 1 ? "s" : ""}`}</span>
+              {activeFilterCount > 0 && (
                 <button
-                  key={color}
-                  onClick={() => setFilters(p => ({
-                    ...p,
-                    color: p.color.includes(color) ? p.color.filter(c => c !== color) : [...p.color, color]
-                  }))}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: "20px",
-                    border: `1px solid ${filters.color.includes(color) ? "#0234AB" : "#e2e8f0"}`,
-                    background: filters.color.includes(color) ? "#0234AB" : "white",
-                    color: filters.color.includes(color) ? "white" : "#333",
-                    fontSize: "13px",
-                    cursor: "pointer",
-                    transition: "all 0.2s",
+                  type="button"
+                  className="cat__reset-filters"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setPriceRange([0, MAX_PRICE]);
+                    setFilters({ color: [], tag: [], inStock: false, onSale: false, featured: false });
                   }}
                 >
-                  {color}
+                  Réinitialiser les filtres
                 </button>
-              ))}
+              )}
             </div>
           </div>
+        )}
+      </div>
+      </div>
 
-          {/* Tags filter */}
-          <div className="cat__sidebar-section">
-            <div className="cat__sidebar-label">Tags</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-              {Array.from(new Set(products.flatMap(p => p.tags || []))).slice(0, 8).map((tag) => (
-                <button
-                  key={tag}
-                  onClick={() => setFilters(p => ({
-                    ...p,
-                    tag: p.tag.includes(tag) ? p.tag.filter(t => t !== tag) : [...p.tag, tag]
-                  }))}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: "20px",
-                    border: `1px solid ${filters.tag.includes(tag) ? "#0234AB" : "#e2e8f0"}`,
-                    background: filters.tag.includes(tag) ? "#0234AB" : "white",
-                    color: filters.tag.includes(tag) ? "white" : "#333",
-                    fontSize: "13px",
-                    cursor: "pointer",
-                    transition: "all 0.2s",
-                  }}
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Availability filter */}
-          <div className="cat__sidebar-section">
-            <div className="cat__sidebar-label">Disponibilité</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <button
-                onClick={() => setFilters(p => ({ ...p, inStock: !p.inStock }))}
-                style={{
-                  padding: "8px 12px",
-                  borderRadius: "8px",
-                  border: `1px solid ${filters.inStock ? "#0234AB" : "#e2e8f0"}`,
-                  background: filters.inStock ? "#0234AB" : "white",
-                  color: filters.inStock ? "white" : "#333",
-                  fontSize: "14px",
-                  cursor: "pointer",
-                  textAlign: "left",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                }}
-              >
-                {filters.inStock && <Check size={14} />} En stock
-              </button>
-              <button
-                onClick={() => setFilters(p => ({ ...p, onSale: !p.onSale }))}
-                style={{
-                  padding: "8px 12px",
-                  borderRadius: "8px",
-                  border: `1px solid ${filters.onSale ? "#0234AB" : "#e2e8f0"}`,
-                  background: filters.onSale ? "#0234AB" : "white",
-                  color: filters.onSale ? "white" : "#333",
-                  fontSize: "14px",
-                  cursor: "pointer",
-                  textAlign: "left",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                }}
-              >
-                {filters.onSale && <Check size={14} />} En promotion
-              </button>
-              <button
-                onClick={() => setFilters(p => ({ ...p, featured: !p.featured }))}
-                style={{
-                  padding: "8px 12px",
-                  borderRadius: "8px",
-                  border: `1px solid ${filters.featured ? "#0234AB" : "#e2e8f0"}`,
-                  background: filters.featured ? "#0234AB" : "white",
-                  color: filters.featured ? "white" : "#333",
-                  fontSize: "14px",
-                  cursor: "pointer",
-                  textAlign: "left",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                }}
-              >
-                {filters.featured && <Check size={14} />} Vedette
-              </button>
-            </div>
-          </div>
-
-          {(searchQuery || priceRange[0] > 0 || priceRange[1] < 5000 || filters.color.length > 0 || filters.tag.length > 0 || filters.inStock || filters.onSale || filters.featured) && (
-            <button className="cat__sidebar-reset"
-              onClick={() => {
-                setSearchQuery("");
-                setPriceRange([0, 5000]);
-                setFilters({ color: [], tag: [], inStock: false, onSale: false, featured: false });
-              }}>
-              <X size={12} /> Réinitialiser
+      {activeL2 && !activeL3 && (activeL2.subcategories?.length ?? 0) > 0 && (
+        <motion.nav
+          className="cat__level-pills"
+          aria-label="Sous-catégories"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+        >
+          {activeL2.subcategories.map((subcategory) => (
+            <button key={subcategory._id} type="button" className="cat__pill" onClick={() => selectL3(subcategory)}>
+              {subcategory.name}
+              {subcategory.subcategories.length > 0 && (
+                <span className="cat__pill-count">{subcategory.subcategories.length} pièces</span>
+              )}
+              <ChevronRight size={12} />
             </button>
-          )}
-        </aside>
+          ))}
+        </motion.nav>
+      )}
 
+      {activeL3 && !activeL4 && (activeL3.subcategories?.length ?? 0) > 0 && (
+        <motion.nav
+          className="cat__level-pills"
+          aria-label="Sous-catégories"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+        >
+          {activeL3.subcategories.map((subcategory) => (
+            <button key={subcategory._id} type="button" className="cat__pill cat__pill--leaf" onClick={() => setActiveL4(subcategory)}>
+              {subcategory.name}
+              {(subcategory.productCount ?? 0) > 0 && (
+                <span className="cat__pill-count">{subcategory.productCount}</span>
+              )}
+            </button>
+          ))}
+        </motion.nav>
+      )}
+
+      {/* ── BODY ──────────────────────────────────────────────────────── */}
+      <div className="cat__body">
         {/* ── PRODUCTS ────────────────────────────────────────────────── */}
         <div className="cat__products" style={{ position: "relative" }}>
           <AnimatePresence>
@@ -684,9 +701,9 @@ export default function CategoryPage() {
             <div className="cat__center cat__empty">
               <Package size={36} />
               <p>Aucun produit dans cette catégorie.</p>
-              <Link href="/boutique" className="cat__back-link">
-                <ArrowLeft size={14} /> Retour à la boutique
-              </Link>
+              <button type="button" onClick={() => selectL2(null)} className="cat__back-link">
+                <ArrowLeft size={14} /> Retour à la Afficher tout
+              </button>
             </div>
           )}
 
@@ -694,6 +711,7 @@ export default function CategoryPage() {
             <AnimatePresence mode="popLayout" initial={false}>
               {filtered.map((p) => {
                 const wished  = wishlist.includes(p._id);
+                const colorCount = p.colors?.length ?? 0;
                 return (
                   <motion.article
                     key={p._id}
@@ -705,46 +723,63 @@ export default function CategoryPage() {
                   >
                     <div className="cat__card-img">
                       {p.images?.[0] ? (
-                        <img src={p.images[0]} alt={p.title} />
+                        <>
+                          <motion.img
+                            className="cat__card-image cat__card-image--primary"
+                            src={p.images[0]}
+                            alt={p.title}
+                            loading="lazy"
+                          />
+                          {p.images[1] && (
+                            <motion.img
+                              className="cat__card-image cat__card-image--secondary"
+                              src={p.images[1]}
+                              alt=""
+                              aria-hidden="true"
+                              loading="lazy"
+                            />
+                          )}
+                        </>
                       ) : (
                         <div className="cat__card-placeholder"><Package size={28} /></div>
-                      )}
-
-                      {p.subcategoryL2?.name && (
-                        <span className="cat__card-badge">{p.subcategoryL2.name}</span>
                       )}
 
                       <button
                         className="cat__card-wish"
                         onClick={(e) => { e.stopPropagation(); toggleWish(p._id); }}
-                        disabled={wishPending.has(p._id)}>
-                        <Heart size={16} fill={wished ? "red" : "none"} stroke={wished ? "red" : "black"} />
+                        disabled={wishPending.has(p._id)}
+                        aria-label={wished ? "Retirer des favoris" : "Ajouter aux favoris"}
+                        title={wished ? "Retirer des favoris" : "Ajouter aux favoris"}>
+                        <Bookmark size={15} fill={wished ? "currentColor" : "none"} />
                       </button>
                       <button
                         className="cat__card-bag"
                         onClick={(e) => { e.stopPropagation(); handleAddToCart(p); }}
-                        aria-label="Ajouter au panier">
+                        aria-label="Ajouter au panier"
+                        title="Ajouter au panier">
                         <ShoppingBag size={15} />
                       </button>
                     </div>
 
                     <div className="cat__card-body">
                       <h3 className="cat__card-title">{p.title}</h3>
-                      <div className="cat__card-trail">
-                        {[p.subcategoryL2?.name, p.subcategoryL3?.name].filter(Boolean).join(" • ")}
-                      </div>
                       <div className="cat__card-foot">
                         <span className="cat__card-price">
                           <ProductPrice price={p.price} solde={p.solde} />
                         </span>
                       </div>
+                      {colorCount > 0 && (
+                        <div className="cat__card-trail">
+                          {colorCount} couleur{colorCount !== 1 ? "s" : ""}
+                        </div>
+                      )}
                     </div>
                   </motion.article>
                 );
               })}
             </AnimatePresence>
+            </div>
           </div>
-        </div>
       </div>
 
       {/* Confirmation Modal */}
