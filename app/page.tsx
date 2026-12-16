@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useScroll, useTransform, Variants } from "framer-motion";
-import Image1 from "../images/hero-artisan.jpg";
+import Image1 from "../images/hero-souk.jpg";
 import Image2 from "../images/Untitled.png";
 import logoSplash from "../images/logo2 (2).png";
 import story from "../images/story.jpg";

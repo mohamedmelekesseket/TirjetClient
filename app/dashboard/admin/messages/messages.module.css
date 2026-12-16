@@ -1,0 +1,254 @@
+.refreshButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  background: #232c47;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.refreshButton:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: -12px 0 22px;
+}
+
+.filterButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: #18203a;
+  color: #aab4ca;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.filterButton:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+.filterButtonActive {
+  border-color: #b85d38;
+  background: #a64e2c;
+  color: #fff;
+}
+
+.filterButton span {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 0.68rem;
+}
+
+.loading,
+.empty {
+  display: flex;
+  min-height: 220px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: #18203a;
+  color: #aab4ca;
+  text-align: center;
+}
+
+.empty strong {
+  color: #fff;
+}
+
+.errorBanner {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid rgba(229, 62, 62, 0.35);
+  border-radius: 10px;
+  background: rgba(229, 62, 62, 0.12);
+  color: #ffb4b4;
+  font-size: 0.85rem;
+}
+
+.messageList {
+  display: grid;
+  gap: 14px;
+}
+
+.messageCard {
+  padding: 20px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: #18203a;
+  color: #e9edf6;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cardHeader h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.date {
+  display: block;
+  margin-top: 5px;
+  color: #8793ad;
+  font-size: 0.75rem;
+}
+
+.cardActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusControl select {
+  min-width: 130px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: #232c47;
+  color: #fff;
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.deleteButton {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 9px;
+  background: rgba(229, 62, 62, 0.12);
+  color: #ff9a9a;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.deleteButton:hover:not(:disabled) {
+  border-color: #e53e3e;
+  background: #e53e3e;
+  color: #fff;
+}
+
+.deleteButton:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.contactDetails {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 17px;
+  font-size: 0.82rem;
+}
+
+.contactDetails strong {
+  color: #fff;
+}
+
+.contactDetails a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #b7c8f5;
+  text-decoration: none;
+}
+
+.contactDetails a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.messageBody {
+  margin: 15px 0 0;
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #d3d9e7;
+  font-size: 0.88rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 600px) {
+  .cardHeader {
+    flex-direction: column;
+  }
+
+  .statusControl {
+    align-self: stretch;
+  }
+
+  .cardActions {
+    width: 100%;
+  }
+
+  .statusControl select {
+    flex: 1;
+  }
+
+  .messageCard {
+    padding: 16px;
+  }
+}

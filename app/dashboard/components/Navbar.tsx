@@ -22,6 +22,7 @@ import {
   Compass,
   GraduationCap,
   Palette,
+  Mail,
 } from 'lucide-react';
 import { useApiToken } from '@/lib/useApiToken';
 
@@ -55,6 +56,7 @@ const adminNav: NavItem[] = [
   { label: 'Utilisateurs', href: '/dashboard/admin/users', icon: Users },
   { label: 'Produits', href: '/dashboard/admin/products', icon: Package },
   { label: 'Commandes', href: '/dashboard/admin/orders', icon: ShoppingBag },
+  { label: 'Messages clients', href: '/dashboard/admin/messages', icon: Mail },
   { label: 'Catégories', href: '/dashboard/admin/categories', icon: Tags },
   { label: 'Analytics Artisans', href: '/dashboard/admin/artisan-analytics', icon: BarChart3 },
   { label: 'Analytics', href: '/dashboard/admin/analytics', icon: BarChart3 },

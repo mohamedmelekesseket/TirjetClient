@@ -30,6 +30,7 @@ export default function LayoutWrapper({
     pathname === "/formation-Formulaire" ||
     pathname === "/Rejoigneznous" ||
     pathname === "/privacy" ||
+    pathname === "/contact" ||
     pathname.startsWith("/dashboard");
 
   return (

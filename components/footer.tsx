@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { motion,Variants  } from 'framer-motion';
-import { ShoppingBag, Mail, Phone, MapPin } from 'lucide-react';
+import { Mail, MapPin } from 'lucide-react';
 import logo from "../images/logo2 (2).png";
 
 export default function CompactFooter() {
@@ -54,17 +54,18 @@ export default function CompactFooter() {
 
             </Link>
             <p className="art-compact-tagline">
-              La marketplace de l'Tirjett authentique.<br/>
+              La marketplace artisanale authentique.<br/>
               Connecter les artisans au monde.
             </p>
           </motion.div>
 
           {/* Navigation Column */}
           <motion.div variants={itemVariants} className="art-compact-col">
-            <h3 className="art-compact-title">Navigation</h3>
+            <h3 className="a">Navigation</h3>
             <ul className="art-compact-list">
               <li><Link href="/">Accueil</Link></li>
               <li><Link href="/apropos">À propos</Link></li>
+              <li><Link href="/contact">Contact</Link></li>
             </ul>
           </motion.div>
 
@@ -81,8 +82,10 @@ export default function CompactFooter() {
           <motion.div variants={itemVariants} className="art-compact-col">
             <h3 className="art-compact-title">Contact</h3>
             <ul className="art-compact-contact">
-              <li className="contact-link"><Mail size={14} /> contact@tirjet.com</li>
-              <li className="contact-link"><Phone size={14} /> +216 00 000 000</li>
+              <li className="contact-link">
+                <Mail size={14} />
+                <a href="mailto:contact@tirjet.com">contact@tirjet.com</a>
+              </li>
               <li className="contact-link"><MapPin size={14} /> Tunisia, Tunis</li>
             </ul>
           </motion.div>
@@ -94,7 +97,7 @@ export default function CompactFooter() {
           variants={itemVariants} 
           className="art-compact-bottom"
         >
-          <p>Copyright © 2025, TAMAGUIT. Developed by TAMAGUIT</p>
+          <p>Copyright © {currentYear}, TAMAGUIT. Developed by TAMAGUIT</p>
         </motion.div>
       </div>
     </motion.footer>
