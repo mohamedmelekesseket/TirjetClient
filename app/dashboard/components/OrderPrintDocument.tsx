@@ -24,6 +24,7 @@ export interface PrintOrder {
     city?: string;
     postalCode?: string;
   };
+  artisanContacts?: { name?: string; phone?: string }[];
   items: {
     product: { title: string } | null;
     quantity: number;
@@ -188,6 +189,41 @@ export default function OrderPrintDocument({
               <strong>Statut de la commande</strong>
               <span className={printStyles.status}>{STATUS_LABELS[order.status]}</span>
             </div>
+          </div>
+        </section>
+
+        <section className={printStyles.section}>
+          <h2 className={printStyles.sectionTitle}>Contact</h2>
+          <div className={printStyles.customerGrid}>
+            <div className={printStyles.infoBlock}>
+              <strong>Service client Tirjet</strong>
+              <a className={printStyles.contactLink} href="mailto:contact@tirjet.com">
+                contact@tirjet.com
+              </a>
+            </div>
+            {order.artisanContacts?.length ? (
+              <div className={printStyles.infoBlock}>
+                <strong>
+                  {order.artisanContacts.length === 1 ? "Votre artisan" : "Artisans"}
+                </strong>
+                {order.artisanContacts.map((artisan, index) => (
+                  <div className={printStyles.artisanContact} key={`${artisan.name ?? "artisan"}-${index}`}>
+                    {artisan.name && <span>{artisan.name}</span>}
+                    {artisan.phone ? (
+                      <a
+                        className={printStyles.contactLink}
+                        href={`tel:${artisan.phone.replace(/[^\d+]/g, "")}`}
+                      >
+                        {artisan.phone}
+                      </a>
+                    ) : (
+                      <span>Numéro non renseigné</span>
+                    )}
+                  </div>
+                ))}
+                <span>Pour signaler un problème avec un article, contactez l’artisan.</span>
+              </div>
+            ) : null}
           </div>
         </section>
 

@@ -19,7 +19,14 @@ type Status = (typeof ALL_STATUSES)[number];
 interface Order {
   _id: string;
   orderNumber?: string;
-  items: { product: { title: string } | null; quantity: number; price: number }[];
+  items: {
+    product: {
+      title: string;
+      artisan?: { _id?: string; name?: string; email?: string } | null;
+    } | null;
+    quantity: number;
+    price: number;
+  }[];
   user?: { name: string; email: string };
   createdAt: string;
   total: number;
@@ -56,6 +63,20 @@ function orderProductLabel(order: Order): string {
   if (!order.items?.length) return "—";
   const title = order.items[0]?.product?.title ?? "Produit supprimé";
   return order.items.length > 1 ? `${title} +${order.items.length - 1}` : title;
+}
+
+function orderArtisans(order: Order) {
+  const artisans = new Map<string, { name?: string; email?: string }>();
+
+  order.items.forEach((item, index) => {
+    const artisan = item.product?.artisan;
+    if (!artisan) return;
+
+    const key = artisan._id || artisan.email || artisan.name || `artisan-${index}`;
+    if (!artisans.has(key)) artisans.set(key, artisan);
+  });
+
+  return Array.from(artisans.entries()).map(([id, artisan]) => ({ id, ...artisan }));
 }
 
 function fmtDate(iso: string): string {
@@ -483,6 +504,12 @@ function OrderDetailModal({
                     <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#0A0F2C" }}>
                       {item.product?.title ?? "Produit supprimé"}
                     </div>
+                    {item.product?.artisan && (
+                      <div style={{ fontSize: "0.72rem", color: "#718096", marginTop: 3 }}>
+                        Artisan : {item.product.artisan.name || "—"}
+                        {item.product.artisan.email ? ` · ${item.product.artisan.email}` : ""}
+                      </div>
+                    )}
                     <div style={{ fontSize: "0.72rem", color: "#8B9AB5", marginTop: 2 }}>
                       Qté : {item.quantity} &nbsp;·&nbsp; {item.price.toLocaleString("fr-FR")} TND / unité
                     </div>
@@ -612,8 +639,9 @@ export default function OrdersPage() {
         body: JSON.stringify({ status: newStatus }),
       });
       if (!res.ok) throw new Error(`Erreur ${res.status}`);
-      const updated: Order = await res.json();
-      setOrders((prev) => prev.map((o) => (o._id === target._id ? updated : o)));
+      setOrders((prev) => prev.map((order) => (
+        order._id === target._id ? { ...order, status: "cancelled" } : order
+      )));
       setStatusTarget(null);
     } catch (err: any) {
       setErrorMsg(err.message);
@@ -845,6 +873,7 @@ export default function OrdersPage() {
                 <tr>
                   <th>N° Commande</th>
                   <th>Produit</th>
+                  <th>Artisan(s)</th>
                   <th>Client</th>
                   <th>Date</th>
                   <th>Montant</th>
@@ -858,6 +887,7 @@ export default function OrdersPage() {
                   const cfg       = STATUS_CONFIG[o.status];
                   const isBusy    = updatingId === o._id;
                   const displayId = o.orderNumber ?? (o._id ? `#${o._id.slice(-6).toUpperCase()}` : "#------");
+                  const artisans  = orderArtisans(o);
 
                   return (
                     <tr
@@ -873,6 +903,22 @@ export default function OrdersPage() {
                         </span>
                       </td>
                       <td data-label="Produit" style={{ fontWeight: 500 ,color: "#ffffff"}}>{orderProductLabel(o)}</td>
+                      <td data-label="Artisan(s)">
+                        {artisans.length > 0
+                          ? artisans.map((artisan) => (
+                              <div key={artisan.id} style={{ marginBottom: 4 }}>
+                                <div style={{ color: "#fff", fontWeight: 600 }}>
+                                  {artisan.name || "Artisan"}
+                                </div>
+                                {artisan.email && (
+                                  <div style={{ color: "#aeb9d0", fontSize: "0.72rem" }}>
+                                    {artisan.email}
+                                  </div>
+                                )}
+                              </div>
+                            ))
+                          : <span style={{ color: "#aeb9d0" }}>—</span>}
+                      </td>
                       <td data-label="Client">
                         <div style={{ fontWeight: 500, fontSize: "0.875rem",color: "#ffffff" }}>{o.user?.name ?? "—"}</div>
                         <div style={{ fontSize: "0.72rem", color: "#ffffff", marginTop: 2 }}>{o.user?.email ?? ""}</div>

@@ -191,6 +191,90 @@ function CancelModal({
   );
 }
 
+function ArtisanPhoneModal({
+  phone,
+  saving,
+  onChange,
+  onClose,
+  onSave,
+}: {
+  phone: string;
+  saving: boolean;
+  onChange: (phone: string) => void;
+  onClose: () => void;
+  onSave: (event: React.FormEvent<HTMLFormElement>) => void;
+}) {
+  return (
+    <Backdrop onClick={() => !saving && onClose()}>
+      <form
+        onSubmit={onSave}
+        onClick={(event) => event.stopPropagation()}
+        style={{
+          background: "#fff", borderRadius: 16, padding: 28,
+          maxWidth: 440, width: "100%",
+          boxShadow: "0 20px 60px rgba(0,0,0,0.15)",
+          animation: "modalIn 0.22s cubic-bezier(.34,1.56,.64,1) both",
+        }}
+      >
+        <h3 style={{ margin: "0 0 10px", fontSize: "1.05rem", fontWeight: 700, color: "#0A0F2C" }}>
+          Ajoutez votre numéro de téléphone
+        </h3>
+        <p style={{ fontSize: "0.875rem", color: "#4a5568", margin: "0 0 18px", lineHeight: 1.6 }}>
+          Il sera enregistré dans votre profil artisan et affiché sur ce bon pour que le client
+          puisse vous joindre en cas de problème avec sa commande.
+        </p>
+        <label htmlFor="artisan-contact-phone" style={{
+          display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#0A0F2C", marginBottom: 6,
+        }}>
+          Numéro de téléphone
+        </label>
+        <input
+          id="artisan-contact-phone"
+          type="tel"
+          autoFocus
+          required
+          maxLength={32}
+          value={phone}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder="+216 XX XXX XXX"
+          style={{
+            width: "100%", boxSizing: "border-box", padding: "11px 12px",
+            border: "1px solid #CBD5E0", borderRadius: 8, fontSize: "0.9rem",
+            color: "#0A0F2C", marginBottom: 20,
+          }}
+        />
+        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            style={{
+              padding: "10px 16px", borderRadius: 8, border: "1px solid #e2e8f0",
+              background: "#f8fafc", cursor: "pointer", fontWeight: 600, color: "#4a5568",
+            }}
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            disabled={saving || !phone.trim()}
+            style={{
+              padding: "10px 16px", borderRadius: 8, border: "none",
+              background: "#0234AB", color: "#fff", cursor: saving ? "wait" : "pointer",
+              fontWeight: 700, display: "flex", alignItems: "center", gap: 8,
+              opacity: saving || !phone.trim() ? 0.7 : 1,
+            }}
+          >
+            {saving
+              ? <><Loader2 size={15} className="animate-spin" /> Enregistrement…</>
+              : "Enregistrer et imprimer"}
+          </button>
+        </div>
+      </form>
+    </Backdrop>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Status Selection Modal
 // ─────────────────────────────────────────────────────────────────────────────
@@ -546,6 +630,8 @@ export default function OrdersPage() {
   const [updatingId, setUpdatingId]   = useState<string | null>(null);
   const [printingId, setPrintingId]   = useState<string | null>(null);
   const [printOrder, setPrintOrder]   = useState<PrintOrder | null>(null);
+  const [phonePrompt, setPhonePrompt] = useState<{ order: PrintOrder; phone: string } | null>(null);
+  const [savingPhone, setSavingPhone] = useState(false);
 
   const [cancelTarget,  setCancelTarget]  = useState<Order | null>(null);
   const [statusTarget,  setStatusTarget]  = useState<Order | null>(null);
@@ -585,6 +671,11 @@ export default function OrdersPage() {
         throw new Error("Cette commande ne contient aucun de vos produits.");
       }
 
+      if (!data.artisanContacts?.some((contact) => contact.phone?.trim())) {
+        setPhonePrompt({ order: data, phone: "" });
+        return;
+      }
+
       setPrintOrder(data);
       const clearPrintOrder = () => setPrintOrder(null);
       window.addEventListener("afterprint", clearPrintOrder, { once: true });
@@ -593,6 +684,40 @@ export default function OrdersPage() {
       showErrorToast(err instanceof Error ? err.message : "Impossible de préparer le bon de commande.");
     } finally {
       setPrintingId(null);
+    }
+  }
+
+  async function savePhoneAndPrint(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!phonePrompt) return;
+
+    try {
+      setSavingPhone(true);
+      const response = await fetch(`${API}/api/artisans/me/phone`, {
+        method: "PATCH",
+        headers: getHeaders(),
+        body: JSON.stringify({ phone: phonePrompt.phone }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || `Erreur ${response.status}`);
+      }
+
+      const artisan = phonePrompt.order.artisanContacts?.[0] ?? {};
+      const orderToPrint: PrintOrder = {
+        ...phonePrompt.order,
+        artisanContacts: [{ ...artisan, phone: result.phone }],
+      };
+      setPhonePrompt(null);
+      setPrintOrder(orderToPrint);
+      const clearPrintOrder = () => setPrintOrder(null);
+      window.addEventListener("afterprint", clearPrintOrder, { once: true });
+      printOrderDocument();
+      showSuccessToast("Numéro ajouté à votre profil artisan");
+    } catch (error: unknown) {
+      showErrorToast(error instanceof Error ? error.message : "Impossible d'enregistrer ce numéro.");
+    } finally {
+      setSavingPhone(false);
     }
   }
 
@@ -641,10 +766,10 @@ export default function OrdersPage() {
 
   // Lock body scroll when any modal is open
   useEffect(() => {
-    const anyOpen = !!(cancelTarget || statusTarget || detailTarget);
+    const anyOpen = !!(cancelTarget || statusTarget || detailTarget || phonePrompt);
     document.body.style.overflow = anyOpen ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
-  }, [cancelTarget, statusTarget, detailTarget]);
+  }, [cancelTarget, statusTarget, detailTarget, phonePrompt]);
 
   const isSessionLoading = tokenLoading || (!apiToken);
 
@@ -706,6 +831,15 @@ export default function OrdersPage() {
           onClose={() => setDetailTarget(null)}
           onPrint={handlePrint}
           isPrinting={printingId === detailTarget._id}
+        />
+      )}
+      {phonePrompt && (
+        <ArtisanPhoneModal
+          phone={phonePrompt.phone}
+          saving={savingPhone}
+          onChange={(phone) => setPhonePrompt((current) => current ? { ...current, phone } : current)}
+          onClose={() => setPhonePrompt(null)}
+          onSave={savePhoneAndPrint}
         />
       )}
       {printOrder && <OrderPrintDocument order={printOrder} scope="artisan" />}
