@@ -3,8 +3,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useApiToken } from "@/lib/useApiToken";
-import { Eye, X, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Eye, X, Loader2, AlertCircle, CheckCircle2, Printer } from "lucide-react";
 import { showErrorToast, showSuccessToast } from "@/lib/toast";
+import OrderPrintDocument, {
+  printOrderDocument,
+  type PrintOrder,
+} from "../../components/OrderPrintDocument";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -29,6 +33,7 @@ interface Order {
     notes?: string;
   };
 }
+
 const STATUS_CONFIG: Record<Status, { label: string; badgeClass: string; dot: string; desc: string; gradient: string }> = {
   pending:   { label: "En attente", badgeClass: "badge-warning", dot: "#F59E0B", desc: "Commande reçue, en attente de traitement.",  gradient: "linear-gradient(135deg,#F59E0B,#D97706)" },
   shipped:   { label: "En cours",   badgeClass: "badge-primary", dot: "#8B5CF6", desc: "Le colis est en préparation ou expédié.",     gradient: "linear-gradient(135deg,#8B5CF6,#6D28D9)" },
@@ -313,9 +318,13 @@ function StatusSelectionModal({
 function OrderDetailModal({
   order,
   onClose,
+  onPrint,
+  isPrinting,
 }: {
   order: Order;
   onClose: () => void;
+  onPrint: (orderId: string) => void;
+  isPrinting: boolean;
 }) {
   const displayId = order.orderNumber ?? `#${order._id.slice(-6).toUpperCase()}`;
   const cfg = STATUS_CONFIG[order.status];
@@ -502,6 +511,22 @@ function OrderDetailModal({
               {(order.total ?? 0).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} TND
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => onPrint(order._id)}
+            disabled={isPrinting}
+            style={{
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
+              width: "100%", padding: "12px 16px", border: "none", borderRadius: 10,
+              background: "#0234AB", color: "#fff", cursor: isPrinting ? "wait" : "pointer",
+              fontSize: "0.875rem", fontWeight: 700, opacity: isPrinting ? 0.75 : 1,
+            }}
+          >
+            {isPrinting
+              ? <><Loader2 size={16} className="animate-spin" /> Préparation du document…</>
+              : <><Printer size={16} /> Imprimer le bon de commande</>}
+          </button>
         </div>
       </div>
     </Backdrop>
@@ -519,6 +544,8 @@ export default function OrdersPage() {
   const [activeTab, setActiveTab]     = useState<Tab>("Toutes");
   const [search, setSearch]           = useState("");
   const [updatingId, setUpdatingId]   = useState<string | null>(null);
+  const [printingId, setPrintingId]   = useState<string | null>(null);
+  const [printOrder, setPrintOrder]   = useState<PrintOrder | null>(null);
 
   const [cancelTarget,  setCancelTarget]  = useState<Order | null>(null);
   const [statusTarget,  setStatusTarget]  = useState<Order | null>(null);
@@ -545,6 +572,29 @@ export default function OrdersPage() {
   }, [getHeaders]);
 
   useEffect(() => { if (apiToken) fetchOrders(); }, [apiToken, fetchOrders]);
+
+  async function handlePrint(orderId: string) {
+    try {
+      setPrintingId(orderId);
+      const res = await fetch(`${API}/api/orders/artisan/${orderId}/print`, {
+        headers: getHeaders(),
+      });
+      if (!res.ok) throw new Error(`Impossible de préparer le bon de commande (${res.status})`);
+      const data: PrintOrder = await res.json();
+      if (!Array.isArray(data.items) || data.items.length === 0) {
+        throw new Error("Cette commande ne contient aucun de vos produits.");
+      }
+
+      setPrintOrder(data);
+      const clearPrintOrder = () => setPrintOrder(null);
+      window.addEventListener("afterprint", clearPrintOrder, { once: true });
+      printOrderDocument();
+    } catch (err: unknown) {
+      showErrorToast(err instanceof Error ? err.message : "Impossible de préparer le bon de commande.");
+    } finally {
+      setPrintingId(null);
+    }
+  }
 
   async function handleStatusUpdate(newStatus: Status) {
     if (!statusTarget) return;
@@ -654,8 +704,11 @@ export default function OrdersPage() {
         <OrderDetailModal
           order={detailTarget}
           onClose={() => setDetailTarget(null)}
+          onPrint={handlePrint}
+          isPrinting={printingId === detailTarget._id}
         />
       )}
+      {printOrder && <OrderPrintDocument order={printOrder} scope="artisan" />}
 
       {/* Header */}
       <div className="page-header anim-fade-up">

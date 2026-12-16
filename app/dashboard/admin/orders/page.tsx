@@ -3,7 +3,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useApiToken } from "@/lib/useApiToken";
-import { Eye, X, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Eye, X, Loader2, AlertCircle, CheckCircle2, Printer, Trash2 } from "lucide-react";
+import OrderPrintDocument, {
+  printOrderDocument,
+  type PrintOrder,
+} from "../../components/OrderPrintDocument";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { showSuccessToast } from "@/lib/toast";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -312,9 +318,13 @@ function StatusSelectionModal({
 function OrderDetailModal({
   order,
   onClose,
+  onPrint,
+  isPrinting,
 }: {
   order: Order;
   onClose: () => void;
+  onPrint: (order: Order) => void;
+  isPrinting: boolean;
 }) {
   const displayId = order.orderNumber ?? `#${order._id.slice(-6).toUpperCase()}`;
   const cfg = STATUS_CONFIG[order.status];
@@ -501,6 +511,22 @@ function OrderDetailModal({
               {(order.total ?? 0).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} TND
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => onPrint(order)}
+            disabled={isPrinting}
+            style={{
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
+              width: "100%", padding: "12px 16px", border: "none", borderRadius: 10,
+              background: "#0234AB", color: "#fff", cursor: isPrinting ? "wait" : "pointer",
+              fontSize: "0.875rem", fontWeight: 700, opacity: isPrinting ? 0.75 : 1,
+            }}
+          >
+            {isPrinting
+              ? <><Loader2 size={16} className="animate-spin" /> Préparation du document…</>
+              : <><Printer size={16} /> Imprimer le bon de commande</>}
+          </button>
         </div>
       </div>
     </Backdrop>
@@ -524,6 +550,9 @@ export default function OrdersPage() {
   const [cancelTarget,  setCancelTarget]  = useState<Order | null>(null);
   const [statusTarget,  setStatusTarget]  = useState<Order | null>(null);
   const [detailTarget,  setDetailTarget]  = useState<Order | null>(null);
+  const [printOrder, setPrintOrder] = useState<PrintOrder | null>(null);
+  const [printingId, setPrintingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
 
   const getHeaders = useCallback(
     () => ({ "Content-Type": "application/json", Authorization: `Bearer ${apiToken}` }),
@@ -547,6 +576,30 @@ export default function OrdersPage() {
   }, [getHeaders]);
 
   useEffect(() => { if (apiToken) fetchOrders(); }, [apiToken, fetchOrders]);
+
+  async function handlePrint(order: Order) {
+    try {
+      setPrintingId(order._id);
+      const response = await fetch(`${API}/api/orders/${order._id}`, { headers: getHeaders() });
+      if (!response.ok) {
+        throw new Error(`Impossible de charger la commande (${response.status})`);
+      }
+
+      const printData: PrintOrder = await response.json();
+      if (!Array.isArray(printData.items) || printData.items.length === 0) {
+        throw new Error("Cette commande ne contient aucun article à imprimer.");
+      }
+
+      setPrintOrder(printData);
+      const clearPrintOrder = () => setPrintOrder(null);
+      window.addEventListener("afterprint", clearPrintOrder, { once: true });
+      printOrderDocument();
+    } catch (error: unknown) {
+      setErrorMsg(error instanceof Error ? error.message : "Impossible de préparer le bon de commande.");
+    } finally {
+      setPrintingId(null);
+    }
+  }
 
   async function handleStatusUpdate(newStatus: Status) {
     if (!statusTarget) return;
@@ -589,12 +642,35 @@ export default function OrdersPage() {
     }
   }
 
+  async function deleteCancelledOrder() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+
+    try {
+      setUpdatingId(target._id);
+      const response = await fetch(`${API}/api/orders/${target._id}`, {
+        method: "DELETE",
+        headers: getHeaders(),
+      });
+      if (!response.ok) throw new Error(`Erreur ${response.status}`);
+
+      setOrders((prev) => prev.filter((order) => order._id !== target._id));
+      setDeleteTarget(null);
+      showSuccessToast("Commande annulée supprimée définitivement");
+    } catch (error: unknown) {
+      setDeleteTarget(null);
+      setErrorMsg(error instanceof Error ? error.message : "Impossible de supprimer la commande.");
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   // Lock body scroll when any modal is open
   useEffect(() => {
-    const anyOpen = !!(errorMsg || cancelTarget || statusTarget || detailTarget);
+    const anyOpen = !!(errorMsg || cancelTarget || statusTarget || detailTarget || deleteTarget);
     document.body.style.overflow = anyOpen ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
-  }, [errorMsg, cancelTarget, statusTarget, detailTarget]);
+  }, [errorMsg, cancelTarget, statusTarget, detailTarget, deleteTarget]);
 
   const isSessionLoading = tokenLoading || (!apiToken);
 
@@ -633,6 +709,19 @@ export default function OrdersPage() {
 
       {/* Modals */}
       {errorMsg && <ErrorModal message={errorMsg} onClose={() => setErrorMsg(null)} />}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Supprimer la commande annulée ?"
+        description={`La commande ${deleteTarget ? `#${deleteTarget._id.slice(-6).toUpperCase()}` : ""} sera supprimée définitivement. Cette action est irréversible.`}
+        confirmLabel="Supprimer définitivement"
+        cancelLabel="Retour"
+        danger
+        loading={Boolean(deleteTarget && updatingId === deleteTarget._id)}
+        onConfirm={deleteCancelledOrder}
+        onClose={() => {
+          if (!deleteTarget || updatingId !== deleteTarget._id) setDeleteTarget(null);
+        }}
+      />
 
       {cancelTarget && (
         <CancelModal
@@ -656,8 +745,11 @@ export default function OrdersPage() {
         <OrderDetailModal
           order={detailTarget}
           onClose={() => setDetailTarget(null)}
+          onPrint={handlePrint}
+          isPrinting={printingId === detailTarget._id}
         />
       )}
+      {printOrder && <OrderPrintDocument order={printOrder} />}
 
       {/* Header */}
       <div className="page-header anim-fade-up">
@@ -827,14 +919,26 @@ export default function OrdersPage() {
                           >
                             <Eye color="#0E2B7F" size={16} />
                           </button>
-                          <button
-                            className="icon-btn icon-btn-danger"
-                            title="Annuler"
-                            disabled={o.status === "cancelled" || o.status === "delivered" || isBusy}
-                            onClick={() => setCancelTarget(o)}
-                          >
-                            <X size={16} />
-                          </button>
+                          {o.status === "cancelled" ? (
+                            <button
+                              className="icon-btn icon-btn-danger"
+                              title="Supprimer la commande annulée"
+                              aria-label={`Supprimer la commande ${displayId}`}
+                              disabled={isBusy}
+                              onClick={() => setDeleteTarget(o)}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          ) : (
+                            <button
+                              className="icon-btn icon-btn-danger"
+                              title="Annuler"
+                              disabled={o.status === "delivered" || isBusy}
+                              onClick={() => setCancelTarget(o)}
+                            >
+                              <X size={16} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { showSuccessToast, showErrorToast } from "@/lib/toast";
 import ProductPrice from "@/components/ProductPrice";
+import { SHIPPING_FEE } from "@/lib/orderPricing";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -25,7 +26,7 @@ export default function CommandePage() {
   const { cart, loading } = useCart();
   const { apiToken, session } = useApiToken();
   const router = useRouter();
-  const SHIPPING = 7;
+  const SHIPPING = SHIPPING_FEE;
   const [step, setStep] = useState<"form" | "confirm" | "success">("form");
   const [paymentMethod, setPaymentMethod] = useState<"cash_on_delivery" | "card">("cash_on_delivery");
   const [submitting, setSubmitting] = useState(false);
@@ -366,7 +367,7 @@ async function handleConfirm() {
             </div>
             <div className="cart-summary__row">
               <span>Livraison</span>
-              <span className="cart-summary__free">7 TND</span>
+              <span className="cart-summary__free">{SHIPPING} TND</span>
             </div>
             <div className="cart-summary__divider" />
             <div className="cart-summary__row cart-summary__row--total">

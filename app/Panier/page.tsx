@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { showSuccessToast, showErrorToast } from "@/lib/toast";
 import { useApiToken } from "@/lib/useApiToken";
 import ProductPrice from "@/components/ProductPrice";
+import { SHIPPING_FEE } from "@/lib/orderPricing";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 type OrderStatus = "pending" | "processing" | "shipped" | "delivered" | "cancelled";
@@ -644,7 +645,7 @@ export default function PanierPage() {
   const [updating, setUpdating]                   = useState<string | null>(null);
   const [tab, setTab]                             = useState<"cart" | "orders">("cart");
   const [mostViewed, setMostViewed]               = useState<any[]>([]);
-  const SHIPPING = 7;
+  const SHIPPING = SHIPPING_FEE;
 
   const token = apiToken ?? "";
   const [confirmModal, setConfirmModal] = useState<{
