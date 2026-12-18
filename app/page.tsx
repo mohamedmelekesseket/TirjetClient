@@ -9,7 +9,18 @@ import Image1 from "../images/hero-souk.jpg";
 import Image2 from "../images/Untitled.png";
 import logoSplash from "../images/logo2 (2).png";
 import story from "../images/story.jpg";
-import { ShoppingBag, ChevronLeft, ChevronRight, Sparkles, X, Package } from "lucide-react";
+import {
+  ShoppingBag,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  X,
+  Package,
+  HandHeart,
+  Gem,
+  Leaf,
+  Truck,
+} from "lucide-react";
 import tifinaghImg from "../images/langue.jpg"
 import { useApiToken } from "@/lib/useApiToken";
 import { useCart } from "../app/context/CartContext";
@@ -47,34 +58,19 @@ interface Category {
 // ─── Static Data ──────────────────────────────────────────────────────────────
 const values = [
   {
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2">
-        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-      </svg>
-    ),
-    title: "Authentique",
-    desc: "Créations 100% faites main par des artisans talentueux amazighs",
+    icon: <HandHeart size={20} strokeWidth={1.8} />,
+    title: "Fait main",
+    desc: "Chaque pièce est façonnée à la main, dans l’atelier de son artisan.",
   },
   {
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
-    title: "Communautaire",
-    desc: "Valorisation directe du travail des artisans amazighs",
+    icon: <Gem size={20} strokeWidth={1.8} />,
+    title: "Authenticité",
+    desc: "Des savoir-faire amazighs transmis de génération en génération.",
   },
   {
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-      </svg>
-    ),
-    title: "Équitable",
-    desc: "Prix justes et contact direct avec les créateurs",
+    icon: <Leaf size={20} strokeWidth={1.8} />,
+    title: "Commerce équitable",
+    desc: "Une rémunération juste, versée directement aux créateurs.",
   },
   {
     icon: (
@@ -82,8 +78,8 @@ const values = [
         <path d="M12 2l2 7h7l-5.5 4 2 7L12 16l-5.5 4 2-7L3 9h7z" />
       </svg>
     ),
-    title: "Ancestrale",
-    desc: "Transmission vivante des techniques traditionnelles",
+    title: "Livraison soignée",
+    desc: "Emballage protecteur et livraison partout en Tunisie et à l’étranger.",
   },
 ];
 
@@ -227,7 +223,8 @@ function Hero() {
   return (
     <section className="pg-hero" ref={containerRef}>
       <motion.div className="pg-hero__imgwrap" style={{ y: imgY }}>
-        <img src={Image1.src} alt="" aria-hidden className="pg-hero__img" />
+        {/* <img src={Image1.src} alt="" aria-hidden className="pg-hero__img" /> */}
+        <video src="/tirjet-homepage.mp4" autoPlay muted loop playsInline className="pg-hero__img" />
       </motion.div>
       <div className="pg-hero__veil" />
       <div className="pg-hero__watermark" aria-hidden>
@@ -759,7 +756,7 @@ function Values() {
         viewport={{ once: true, amount: 0.3 }}
       >
         <p className="pg-label">Nos valeurs</p>
-        <h2 className="pg-h2">Ce qui nous guide</h2>
+        <h2 className="pg-h2">Un engagement <em>tissé de sens</em></h2>
       </motion.div>
 
       <div className="pg-values__grid">
@@ -778,7 +775,7 @@ function Values() {
               className="pg-val-card__icon"
               whileHover={{ rotate: 12, scale: 1.15, transition: { duration: 0.2 } }}
             >
-              {v.icon}
+              {i === 3 ? <Truck size={20} strokeWidth={1.8} /> : v.icon}
             </motion.span>
             <h3 className="pg-val-card__title">{v.title}</h3>
             <p className="pg-val-card__desc">{v.desc}</p>

@@ -23,6 +23,7 @@ export interface PrintOrder {
     address?: string;
     city?: string;
     postalCode?: string;
+    notes?: string;
   };
   artisanContacts?: { name?: string; phone?: string }[];
   items: {
@@ -70,26 +71,29 @@ export default function OrderPrintDocument({
   order,
   scope = "full",
 }: {
-  order: PrintOrder;
+  order: PrintOrder | PrintOrder[];
   scope?: "full" | "artisan";
 }) {
   if (typeof document === "undefined") return null;
 
-  const displayId = order.orderNumber ?? `#${order._id.slice(-6).toUpperCase()}`;
-  const address = order.shippingAddress;
-  const itemsSubtotal = order.items.reduce(
-    (subtotal, item) => subtotal + item.price * item.quantity,
-    0
-  );
-  const shippingFee = order.shippingFee ?? (address ? SHIPPING_FEE : 0);
-  const addressLines = [
-    address?.address,
-    [address?.postalCode, address?.city].filter(Boolean).join(" "),
-  ].filter(Boolean);
+  const orders = Array.isArray(order) ? order : [order];
 
   return createPortal(
     <article className={printStyles.printRoot}>
-      <div className={printStyles.document}>
+      {orders.map((order) => {
+        const displayId = order.orderNumber ?? `#${order._id.slice(-6).toUpperCase()}`;
+        const address = order.shippingAddress;
+        const itemsSubtotal = order.items.reduce(
+          (subtotal, item) => subtotal + item.price * item.quantity,
+          0
+        );
+        const shippingFee = order.shippingFee ?? (address ? SHIPPING_FEE : 0);
+        const hasShippingDetails = Boolean(
+          address?.address || address?.city || address?.postalCode || address?.notes
+        );
+
+        return (
+      <div className={printStyles.document} key={order._id}>
         <header className={printStyles.header}>
           <div className={printStyles.branding}>
             <Image src={logo} alt="Tirjet" width={150} priority data-print-logo />
@@ -115,10 +119,13 @@ export default function OrderPrintDocument({
               {order.user?.email && <span>{order.user.email}</span>}
               {address?.phone && <span>{address.phone}</span>}
             </div>
-            {addressLines.length > 0 && (
+            {hasShippingDetails && (
               <div className={printStyles.infoBlock}>
                 <strong>Adresse de livraison</strong>
-                {addressLines.map((line) => <span key={line}>{line}</span>)}
+                {address?.address && <span>Adresse : {address.address}</span>}
+                {address?.city && <span>Ville : {address.city}</span>}
+                {address?.postalCode && <span>Code postal : {address.postalCode}</span>}
+                {address?.notes && <span>Instructions (facultatif) : {address.notes}</span>}
               </div>
             )}
           </div>
@@ -232,6 +239,8 @@ export default function OrderPrintDocument({
           <div>Merci pour votre commande et votre confiance.</div>
         </footer>
       </div>
+        );
+      })}
     </article>,
     document.body
   );

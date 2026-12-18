@@ -7,14 +7,19 @@ import ProductPrice from "@/components/ProductPrice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
   BadgeCheck,
   Calendar,
+  ChevronRight,
+  CircleHelp,
   HeartOff,
-  Lock,
+  Heart,
   Loader2,
   Mail,
   Package,
+  ShieldCheck,
   Sparkles,
+  UserRound,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -66,6 +71,13 @@ function getInitials(name?: string) {
       .toUpperCase()
       .slice(0, 2) || "?"
   );
+}
+
+function getRoleLabel(role?: ApiUser["role"]) {
+  if (role === "admin") return "Administrateur";
+  if (role === "vendor") return "Artisan";
+  if (role === "user") return "Client";
+  return "Compte";
 }
 
 function getCategoryLabel(
@@ -227,13 +239,6 @@ export default function UserProfile() {
   const [loadingFavs, setLoadingFavs] = useState(false);
   const [favError, setFavError] = useState<string | null>(null);
 
-  // Placeholder stats — replace with real API data when available
-  const stats = {
-    favoris: loadingFavs ? "…" : favourites.length,
-    commandes: 12,   // TODO: fetch from /api/orders/count
-    note: "4.9",     // TODO: fetch from /api/reviews/average
-  };
-
   const [categoryMap, setCategoryMap] = useState<Record<string, string>>({});
 
   // ── Redirect if unauthenticated ────────────────────────────────────────────
@@ -318,10 +323,34 @@ export default function UserProfile() {
 
   const memberSince = formatDate(user?.createdAt);
   const isActive = user?.status === "active";
+  const accountStatus = user?.status === "active"
+    ? "Actif"
+    : user?.status === "pending"
+    ? "En attente"
+    : user?.status === "blocked"
+    ? "Bloqué"
+    : loadingUser
+    ? "…"
+    : "Inactif";
 
   return (
     <div className="profile-page">
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+
+      <div className="profile-warm-topbar">
+        <div className="profile-warm-topbar__inner">
+          <div className="profile-warm-topbar__brand">
+            <UserRound size={17} aria-hidden="true" />
+            <span>Mon espace</span>
+          </div>
+          <div className="profile-warm-topbar__welcome">
+            <span>Un espace rien qu’à vous</span>
+            <span className="profile-warm-topbar__avatar">
+              {getInitials(user?.name || sessionUser?.name).toLowerCase()}
+            </span>
+          </div>
+        </div>
+      </div>
 
       {/* ── ERROR BANNER ── */}
       {loadError && (
@@ -335,133 +364,118 @@ export default function UserProfile() {
         </div>
       )}
 
-      {/* ══ HERO CARD ══ */}
-      <motion.section
-        className="profile-hero"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <div className="profile-hero-card">
-          {/* Avatar */}
-          <motion.div
-            className="profile-avatar-wrap"
-            initial={{ scale: 0.85, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {user?.image && !imgError ? (
-              <img
-                src={user.image}
-                alt={user?.name ?? undefined}
-                className="profile-avatar"
-                onError={() => setImgError(true)}
-              />
-            ) : (
-              <div className="profile-avatar-fallback">
-                {loadingUser ? "…" : getInitials(user?.name || sessionUser?.name)}
-              </div>
-            )}
-            {user?.isVerified && (
-              <motion.div
-                className="profile-verified-badge"
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ delay: 0.55, type: "spring", stiffness: 300 }}
-                title="Compte vérifié"
-              >
-                <BadgeCheck size={17} />
-              </motion.div>
-            )}
-          </motion.div>
+      <main className="profile-warm-main">
+        <nav className="profile-warm-breadcrumb" aria-label="Fil d’Ariane">
+          <Link href="/">Mon espace</Link>
+          <ChevronRight size={14} aria-hidden="true" />
+          <span>Mon profil</span>
+        </nav>
 
-          {/* Info */}
-          <motion.div
-            className="profile-hero-info"
-            initial={{ opacity: 0, x: -16 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.25, duration: 0.5 }}
-          >
-            {/* Pills row */}
-            <div className="profile-pills-row">
-              <span className="profile-role-pill">
-                <Sparkles size={13} />
-                {user?.role || "-"}
-              </span>
-              {user?.provider && (
-                <span className="profile-provider-pill">
-                  <span className="profile-provider-letter">
-                    {user.provider === "google" ? "G" : user.provider === "facebook" ? "f" : "•"}
-                  </span>
-                  {user.provider.charAt(0).toUpperCase() + user.provider.slice(1)}
-                </span>
-              )}
-            </div>
+        <div className="profile-warm-heading">
+          <div>
+            <div className="profile-warm-eyebrow">Votre espace personnel</div>
+            <h1>Mon profil.</h1>
+            <p>Votre petit coin à vous, et tout ce que vous aimez.</p>
+          </div>
+          <div className="profile-warm-personal">
+            <ShieldCheck size={16} aria-hidden="true" />
+            <span>Espace personnel</span>
+          </div>
+        </div>
 
-            {/* Name */}
-            <h1 className="profile-hero-name">
-              {loadingUser
-                ? "Chargement..."
-                : user?.name || sessionUser?.name || "Profil"}
-            </h1>
-
-            {/* Meta row */}
-            <div className="profile-hero-meta">
-              <span className="profile-meta-item">
-                <Mail size={14} />
-                {user?.email || sessionUser?.email || "-"}
-              </span>
-              {memberSince && (
-                <span className="profile-meta-item">
-                  <Calendar size={14} />
-                  Membre depuis {memberSince}
-                </span>
-              )}
-              <span className={`profile-meta-item ${isActive ? "profile-meta-active" : "profile-meta-inactive"}`}>
-                <span
-                  className="profile-status-dot"
-                  style={{ background: isActive ? "#22c55e" : "#ef4444" }}
+        <motion.section
+          className="profile-warm-hero"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <div className="profile-warm-hero__banner">
+            <span><Sparkles size={14} aria-hidden="true" /> Heureux de vous retrouver</span>
+            <span>Faites de la place à vos coups de cœur.</span>
+          </div>
+          <div className="profile-warm-hero__body">
+            <motion.div
+              className="profile-warm-avatar-wrap"
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.45, delay: 0.12 }}
+            >
+              {user?.image && !imgError ? (
+                <img
+                  src={user.image}
+                  alt={user.name || "Photo de profil"}
+                  className="profile-warm-avatar"
+                  onError={() => setImgError(true)}
                 />
-                {loadingUser ? "…" : isActive ? "Actif" : "Inactif"}
-              </span>
-            </div>
-          </motion.div>
+              ) : (
+                <div className="profile-warm-avatar profile-warm-avatar--fallback">
+                  {loadingUser ? "…" : getInitials(user?.name || sessionUser?.name)}
+                </div>
+              )}
+              {user?.isVerified && (
+                <span className="profile-warm-verified" title="Compte vérifié">
+                  <BadgeCheck size={17} aria-hidden="true" />
+                </span>
+              )}
+            </motion.div>
 
-          {/* ── Stats boxes ── */}
-          {/* <motion.div
-            className="profile-stats"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.35, duration: 0.5 }}
-          >
-            {[
-              { value: stats.favoris, label: "FAVORIS" },
-              { value: stats.commandes, label: "COMMANDES" },
-              { value: stats.note, label: "NOTE" },
-            ].map(({ value, label }) => (
-              <div className="profile-stat-box" key={label}>
-                <span className="profile-stat-value">{value}</span>
-                <span className="profile-stat-label">{label}</span>
+            <div className="profile-warm-identity">
+              <div className="profile-warm-name-row">
+                <h2>
+                  {loadingUser
+                    ? "Chargement..."
+                    : user?.name || sessionUser?.name || "Profil"}
+                </h2>
+                <span className="profile-warm-role">
+                  <Sparkles size={12} aria-hidden="true" />
+                  {getRoleLabel(user?.role)}
+                </span>
               </div>
-            ))}
-          </motion.div> */}
-        </div>
-      </motion.section>
+              <div className="profile-warm-meta">
+                <span><Mail size={14} aria-hidden="true" /> {user?.email || sessionUser?.email || "—"}</span>
+                {memberSince && (
+                  <span><Calendar size={14} aria-hidden="true" /> Membre depuis {memberSince}</span>
+                )}
+                <span className={isActive ? "is-active" : "is-inactive"}>
+                  <i /> {accountStatus}
+                </span>
+              </div>
+            </div>
 
-      {/* ══ COLLECTION SECTION ══ */}
-      <motion.section
-        className="profile-collection"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.45, duration: 0.5 }}
-      >
-        <div className="profile-collection-eyebrow">Collection personnelle</div>
-        <div className="profile-collection-heading">
-          Favoris
-          <span className="profile-collection-count">
-            ({loadingFavs ? "…" : favourites.length})
-          </span>
-        </div>
+            <div className="profile-warm-favorite-stat">
+              <strong>{loadingFavs ? "…" : favourites.length}</strong>
+              <span>coups de cœur</span>
+              <Heart size={17} aria-hidden="true" />
+            </div>
+          </div>
+          <div className="profile-warm-hero__footer">
+            <span><ShieldCheck size={14} aria-hidden="true" /> Votre espace, votre collection</span>
+            {user?.provider && (
+              <span className="profile-warm-provider">
+                <b>{user.provider === "google" ? "G" : user.provider === "facebook" ? "f" : "•"}</b>
+                Connexion avec {user.provider.charAt(0).toUpperCase() + user.provider.slice(1)}
+              </span>
+            )}
+          </div>
+        </motion.section>
+
+        <div className="profile-warm-content">
+          <motion.section
+            className="profile-warm-collection"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.25, duration: 0.45 }}
+          >
+            <div className="profile-warm-collection__heading">
+              <div>
+                <div className="profile-warm-eyebrow">Collection personnelle</div>
+                <h2>
+                  Mes favoris
+                  <span>{loadingFavs ? "…" : favourites.length}</span>
+                </h2>
+              </div>
+              <Heart size={21} aria-hidden="true" />
+            </div>
 
         <AnimatePresence mode="wait">
           {loadingFavs && (
@@ -471,20 +485,36 @@ export default function UserProfile() {
           )}
 
           {!loadingFavs && favError && (
-            <div className="profile-empty-state">
+            <div className="profile-warm-empty profile-warm-empty--error">
               <p>{favError}</p>
             </div>
           )}
 
           {!loadingFavs && !favError && favourites.length === 0 && (
-            <div className="profile-empty-state">
-              <HeartOff size={38} />
-              <p>Vous n'avez pas encore de favoris.</p>
+            <div className="profile-warm-empty">
+              <div className="profile-warm-empty__icon">
+                <HeartOff size={40} aria-hidden="true" />
+                <Sparkles className="sparkle sparkle--one" size={15} aria-hidden="true" />
+                <Sparkles className="sparkle sparkle--two" size={12} aria-hidden="true" />
+                <span><Heart size={13} aria-hidden="true" /></span>
+              </div>
+              <div className="profile-warm-eyebrow">Les belles découvertes commencent ici</div>
+              <h3>Vos prochains coups de cœur<br />vous attendent.</h3>
+              <p>
+                Vous n’avez pas encore de favoris. Enregistrez ce qui vous plaît pour le retrouver
+                facilement, juste ici.
+              </p>
+              <Link className="profile-warm-empty__button" href="/boutique">
+                Comment ajouter un favori <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+              <span className="profile-warm-empty__note">
+                <Heart size={12} aria-hidden="true" /> Un clic, et c’est gardé pour plus tard.
+              </span>
             </div>
           )}
 
           {!loadingFavs && !favError && favourites.length > 0 && (
-            <motion.div className="profile-fav-grid" layout>
+            <motion.div className="profile-warm-fav-grid" layout>
               <AnimatePresence>
                 {favourites.map((item) => (
                   <FavCard
@@ -499,7 +529,47 @@ export default function UserProfile() {
             </motion.div>
           )}
         </AnimatePresence>
-      </motion.section>
+          </motion.section>
+
+          <aside className="profile-warm-sidebar">
+            <section className="profile-warm-account-card">
+              <div className="profile-warm-sidebar__icon"><UserRound size={19} aria-hidden="true" /></div>
+              <h2>Votre compte</h2>
+              <p>Les essentiels de votre profil,<br />en un coup d’œil.</p>
+              <div className="profile-warm-account-rows">
+                <div><span>Rôle</span><strong>{getRoleLabel(user?.role)}</strong></div>
+                <div>
+                  <span>Connexion</span>
+                  <strong className="profile-warm-account-provider">
+                    <b>{user?.provider === "google" ? "G" : user?.provider === "facebook" ? "f" : "•"}</b>
+                    {user?.provider ? user.provider.charAt(0).toUpperCase() + user.provider.slice(1) : "—"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Statut</span>
+                  <strong className={isActive ? "is-active" : "is-inactive"}>
+                    <i /> {accountStatus}
+                  </strong>
+                </div>
+              </div>
+            </section>
+
+            <section className="profile-warm-tip-card">
+              <div className="profile-warm-tip-card__label">
+                <Sparkles size={15} aria-hidden="true" /> Le petit conseil
+              </div>
+              <h3>Gardez ce qui vous inspire.</h3>
+              <p>Vos favoris rassemblent vos découvertes préférées dans une seule collection.</p>
+              <Heart size={27} aria-hidden="true" />
+            </section>
+            <div className="profile-warm-sidebar-note">
+              <CircleHelp size={13} aria-hidden="true" />
+              <span>Un espace qui grandit avec vos envies.</span>
+            </div>
+          </aside>
+        </div>
+      </main>
+
     </div>
   );
 }

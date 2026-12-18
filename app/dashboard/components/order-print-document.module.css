@@ -244,6 +244,11 @@
     font-size: 9pt;
   }
 
+  .document:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+
   .header,
   .customerGrid,
   .totals,

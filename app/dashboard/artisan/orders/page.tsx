@@ -531,15 +531,22 @@ function OrderDetailModal({
                 &nbsp;·&nbsp;
                 {order.shippingAddress.phone}
                 <br />
-                {order.shippingAddress.address}, {order.shippingAddress.city}
-                {order.shippingAddress.postalCode ? ` ${order.shippingAddress.postalCode}` : ""}
+                Adresse : {order.shippingAddress.address}
+                <br />
+                Ville : {order.shippingAddress.city}
+                {order.shippingAddress.postalCode && (
+                  <>
+                    <br />
+                    Code postal : {order.shippingAddress.postalCode}
+                  </>
+                )}
               </div>
               {order.shippingAddress.notes && (
                 <div style={{
                   fontSize: "0.75rem", color: "#8B9AB5",
                   marginTop: 6, fontStyle: "italic",
                 }}>
-                  {order.shippingAddress.notes}
+                  Instructions (facultatif) : {order.shippingAddress.notes}
                 </div>
               )}
             </div>
@@ -629,8 +636,9 @@ export default function OrdersPage() {
   const [search, setSearch]           = useState("");
   const [updatingId, setUpdatingId]   = useState<string | null>(null);
   const [printingId, setPrintingId]   = useState<string | null>(null);
-  const [printOrder, setPrintOrder]   = useState<PrintOrder | null>(null);
-  const [phonePrompt, setPhonePrompt] = useState<{ order: PrintOrder; phone: string } | null>(null);
+  const [printingAll, setPrintingAll] = useState(false);
+  const [printOrders, setPrintOrders] = useState<PrintOrder[] | null>(null);
+  const [phonePrompt, setPhonePrompt] = useState<{ orders: PrintOrder[]; phone: string } | null>(null);
   const [savingPhone, setSavingPhone] = useState(false);
 
   const [cancelTarget,  setCancelTarget]  = useState<Order | null>(null);
@@ -659,6 +667,22 @@ export default function OrdersPage() {
 
   useEffect(() => { if (apiToken) fetchOrders(); }, [apiToken, fetchOrders]);
 
+  function preparePrint(orders: PrintOrder[]) {
+    if (orders.length === 0) throw new Error("Aucune commande à imprimer.");
+    if (orders.some((order) => !Array.isArray(order.items) || order.items.length === 0)) {
+      throw new Error("Une commande ne contient aucun de vos produits.");
+    }
+
+    if (!orders[0].artisanContacts?.some((contact) => contact.phone?.trim())) {
+      setPhonePrompt({ orders, phone: "" });
+      return;
+    }
+
+    setPrintOrders(orders);
+    window.addEventListener("afterprint", () => setPrintOrders(null), { once: true });
+    printOrderDocument();
+  }
+
   async function handlePrint(orderId: string) {
     try {
       setPrintingId(orderId);
@@ -667,23 +691,32 @@ export default function OrdersPage() {
       });
       if (!res.ok) throw new Error(`Impossible de préparer le bon de commande (${res.status})`);
       const data: PrintOrder = await res.json();
-      if (!Array.isArray(data.items) || data.items.length === 0) {
-        throw new Error("Cette commande ne contient aucun de vos produits.");
-      }
-
-      if (!data.artisanContacts?.some((contact) => contact.phone?.trim())) {
-        setPhonePrompt({ order: data, phone: "" });
-        return;
-      }
-
-      setPrintOrder(data);
-      const clearPrintOrder = () => setPrintOrder(null);
-      window.addEventListener("afterprint", clearPrintOrder, { once: true });
-      printOrderDocument();
+      preparePrint([data]);
     } catch (err: unknown) {
       showErrorToast(err instanceof Error ? err.message : "Impossible de préparer le bon de commande.");
     } finally {
       setPrintingId(null);
+    }
+  }
+
+  async function handlePrintAll() {
+    try {
+      setPrintingAll(true);
+      const response = await fetch(`${API}/api/orders/artisan/print-batch`, {
+        headers: getHeaders(),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Impossible de préparer les bons de commande.");
+      }
+      if (!Array.isArray(result)) {
+        throw new Error("Réponse invalide lors de la préparation des bons de commande.");
+      }
+      preparePrint(result as PrintOrder[]);
+    } catch (error: unknown) {
+      showErrorToast(error instanceof Error ? error.message : "Impossible de préparer les bons de commande.");
+    } finally {
+      setPrintingAll(false);
     }
   }
 
@@ -703,15 +736,13 @@ export default function OrdersPage() {
         throw new Error(result.message || `Erreur ${response.status}`);
       }
 
-      const artisan = phonePrompt.order.artisanContacts?.[0] ?? {};
-      const orderToPrint: PrintOrder = {
-        ...phonePrompt.order,
-        artisanContacts: [{ ...artisan, phone: result.phone }],
-      };
+      const ordersToPrint = phonePrompt.orders.map((order) => {
+        const artisan = order.artisanContacts?.[0] ?? {};
+        return { ...order, artisanContacts: [{ ...artisan, phone: result.phone }] };
+      });
       setPhonePrompt(null);
-      setPrintOrder(orderToPrint);
-      const clearPrintOrder = () => setPrintOrder(null);
-      window.addEventListener("afterprint", clearPrintOrder, { once: true });
+      setPrintOrders(ordersToPrint);
+      window.addEventListener("afterprint", () => setPrintOrders(null), { once: true });
       printOrderDocument();
       showSuccessToast("Numéro ajouté à votre profil artisan");
     } catch (error: unknown) {
@@ -830,7 +861,7 @@ export default function OrdersPage() {
           order={detailTarget}
           onClose={() => setDetailTarget(null)}
           onPrint={handlePrint}
-          isPrinting={printingId === detailTarget._id}
+          isPrinting={printingAll || printingId === detailTarget._id}
         />
       )}
       {phonePrompt && (
@@ -842,7 +873,7 @@ export default function OrdersPage() {
           onSave={savePhoneAndPrint}
         />
       )}
-      {printOrder && <OrderPrintDocument order={printOrder} scope="artisan" />}
+      {printOrders && <OrderPrintDocument order={printOrders} scope="artisan" />}
 
       {/* Header */}
       <div className="page-header anim-fade-up">
@@ -851,6 +882,15 @@ export default function OrdersPage() {
           <p className="page-subtitle">Suivez et gérez toutes vos commandes</p>
         </div>
         <div className="header-actions-row">
+          <button
+            className="btn btn-secondary"
+            onClick={handlePrintAll}
+            disabled={printingAll || Boolean(printingId) || orders.length === 0}
+          >
+            {printingAll
+              ? <><Loader2 size={16} className="animate-spin" /> Préparation…</>
+              : <><Printer size={16} /> Imprimer toutes les commandes</>}
+          </button>
           <div className="search-bar">
             <span className="search-bar-icon">⌕</span>
             <input
